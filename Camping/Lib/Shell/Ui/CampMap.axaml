@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StillDeep.Examples.Camping.Shell.Ui.CampMap">
+    <!--
+      Map of the campground or of one zone, drawn from the plan of the contract. Zones and sites are buttons: finger, mouse and
+      keyboard (Tab, Enter, Space).
+    -->
+    <UserControl.Styles>
+        <Style Selector="Path.lake"><Setter Property="Fill" Value="{DynamicResource MapLakeBrush}" /></Style>
+        <Style Selector="Path.beach"><Setter Property="Fill" Value="{DynamicResource MapBeachBrush}" /></Style>
+        <Style Selector="Path.road">
+            <Setter Property="Stroke" Value="{DynamicResource MapRoadBrush}" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Path.road-line"><Setter Property="Stroke" Value="{DynamicResource MapRoadLineBrush}" /></Style>
+        <Style Selector="Path.alley">
+            <Setter Property="Stroke" Value="{DynamicResource MapRoadBrush}" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+        </Style>
+        <Style Selector="Ellipse.place"><Setter Property="Fill" Value="{DynamicResource PrimaryBrush}" /></Style>
+        <Style Selector="Ellipse.entrance"><Setter Property="Fill" Value="{DynamicResource CopperBrush}" /></Style>
+        <Style Selector="TextBlock.place">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+        <Style Selector="StackPanel.zone-label TextBlock">
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+
+        <!-- A site, small on the campground map and full size on its zone's. -->
+        <Style Selector="Border.lot TextBlock">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+        <Style Selector="Border.lot.inhouse TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+        </Style>
+        <Style Selector="Border.zone">
+            <Setter Property="Background" Value="{DynamicResource MapZoneBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="14" />
+        </Style>
+
+        <Style Selector="Button.map">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent" ClipToBounds="False" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.map:pointerover Border.zone, Button.map:focus-visible Border.zone">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="3" />
+        </Style>
+        <Style Selector="Button.map:pointerover > Border.lot, Button.map:focus-visible > Border.lot">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.map.selected > Border.lot">
+            <Setter Property="BorderBrush" Value="{DynamicResource CopperBrush}" />
+            <Setter Property="BorderThickness" Value="6" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+        <Viewbox x:Name="Fit" Stretch="Uniform">
+            <Canvas x:Name="Board" />
+        </Viewbox>
+    </ScrollViewer>
+</UserControl>

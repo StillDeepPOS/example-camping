@@ -1,0 +1,164 @@
+@page "/guide"
+@inject CampPost Post
+@inject StillDeep.Examples.Camping.Website.Components.StaticIntegrity Sri
+@inject TimeProvider Clock
+@inject IOptions<CampOptions> Options
+@*
+  Guiding inside the campground (gps extension). Without a script: the camper says where they are and where they go,
+  the map draws the straight line and its distance. With the phone's GPS (guide.js): only the destination is chosen,
+  the « you are here » dot follows the position and the line is updated.
+*@
+
+<PageTitle>@T("Me guider", "Find my way") — @Options.Value.Name</PageTitle>
+<HeadContent>
+    <!script src="@Assets["guide.js"]" integrity="@Sri.Of("guide.js")" crossorigin="anonymous" defer></!script>
+</HeadContent>
+
+<section class="panel">
+    <h1>@T("Me guider", "Find my way")</h1>
+    @if (_guide is null)
+    {
+        <p class="alert" role="alert">@Messages.Explain("store_closed")</p>
+    }
+    else if (_guide.Places.Count == 0)
+    {
+        <p class="muted">@T("Le guidage n'est pas encore offert : le camping n'a pas relevé la position de ses terrains et de ses lieux.", "Guidance is not offered yet: the campground has not surveyed the position of its sites and places.")</p>
+    }
+    else
+    {
+        <form method="get" action="guide" class="guide-form">
+            @if (_mine.Count > 1)
+            {
+                <label>@T("Votre terrain", "Your site")
+                    <select name="terrain">
+                        @foreach (GuidePoint site in _mine)
+                        {
+                            <option value="@site.Key" selected="@(site.Key == _mySite?.Key)">@site.Label</option>
+                        }
+                    </select>
+                </label>
+            }
+            <label>@T("Où allez-vous ?", "Where are you going?")
+                <select name="vers" required>
+                    @foreach (GuidePoint point in Destinations)
+                    {
+                        <option value="@point.Key" selected="@(point.Key == _to?.Key)">@point.Label</option>
+                    }
+                </select>
+            </label>
+            <p id="guide-gps" class="muted" aria-live="polite">@T("Le GPS de votre téléphone n'est pas utilisé : indiquez où vous êtes.", "Your phone's GPS is not used: tell us where you are.")</p>
+            <label id="guide-from">@T("Où êtes-vous ?", "Where are you?")
+                <select name="de">
+                    @foreach (GuidePoint point in Starts)
+                    {
+                        <option value="@point.Key" selected="@(point.Key == _from?.Key)">@point.Label</option>
+                    }
+                </select>
+            </label>
+            <p class="actions"><button type="submit" class="button">@T("Me guider", "Guide me")</button></p>
+        </form>
+        @if (_to is not null)
+        {
+            <p id="guide-distance" class="guide-result" aria-live="polite">@ResultText</p>
+        }
+    }
+</section>
+
+@if (_plan is not null && _guide is { Places.Count: > 0 } guide)
+{
+    <section class="panel">
+        <div class="map-scroll">
+            <svg class="map camp guide-map" viewBox="0 0 1000 700" role="img" aria-label="@T("Plan du camping et trajet", "Campground map and route")"
+                 data-to="@_to?.Key">
+                @if (_plan.Root is { } root && SitePlan.Drawing(root) is { } drawing)
+                {
+                    @if (drawing.Lake is { } lake)
+                    {
+                        <path class="lake" d="@lake" />
+                    }
+                    @if (drawing.Beach is { } beach)
+                    {
+                        <path class="beach" d="@beach" />
+                    }
+                    @foreach (string road in drawing.Roads)
+                    {
+                        <path class="road" d="@road" stroke-width="22" />
+                    }
+                }
+                @foreach (PlanZone card in _plan.Cards())
+                {
+                    <rect class="area" x="@Num(card.Area.X)" y="@Num(card.Area.Y)" width="@Num(card.Area.W)" height="@Num(card.Area.H)" rx="14" />
+                    <g transform="@($"translate({Num(card.Fit.X)} {Num(card.Fit.Y)}) scale({Num(card.Fit.Scale, "0.####")})")">
+                        @foreach (PlanSite lot in card.Sites)
+                        {
+                            <rect class="@(lot.Site.LocationId == _mySite?.LocationId ? "site mine" : "site hour")" x="@Num(lot.Box.X)" y="@Num(lot.Box.Y)"
+                                  width="@Num(lot.Box.W)" height="@Num(lot.Box.H)" rx="@Num(8 / card.Fit.Scale)" stroke-width="@Num(1.5m / card.Fit.Scale)" />
+                        }
+                    </g>
+                }
+                @foreach (GuidePoint place in guide.Places)
+                {
+                    <circle class="@(place.Key == _to?.Key ? "place-dot guide-to" : "place-dot")" cx="@Num(place.X)" cy="@Num(place.Y)" r="@Num(SitePlan.PlaceRadius)" />
+                    <!text class="place" x="@Num(place.X + 12)" y="@Num(place.Y + 5)">@place.Label</!text>
+                }
+                @if (_to is { } to)
+                {
+                    <line id="guide-route" class="guide-route" x1="@Num(_from?.X ?? to.X)" y1="@Num(_from?.Y ?? to.Y)" x2="@Num(to.X)" y2="@Num(to.Y)" />
+                    <circle class="guide-to" cx="@Num(to.X)" cy="@Num(to.Y)" r="14" />
+                }
+                @if (_from is { } from)
+                {
+                    <circle id="guide-start" class="guide-from" cx="@Num(from.X)" cy="@Num(from.Y)" r="11" />
+                }
+                <circle id="guide-accuracy" class="guide-accuracy" cx="0" cy="0" r="0" />
+                <circle id="guide-me" class="guide-me" cx="0" cy="0" r="0" />
+            </svg>
+        </div>
+        <p class="legend"><span class="legend-item"><span class="swatch mine"></span> @T("Votre terrain", "Your site")</span> <span class="legend-item"><span class="swatch guide-to"></span> Destination</span> <span class="legend-item"><span class="swatch guide-me"></span> @T("Vous êtes ici", "You are here")</span></p>
+        <p class="muted">@T("Trajet en ligne droite : suivez les chemins du camping dans cette direction.", "Straight-line route: follow the campground paths in this direction.")</p>
+    </section>
+}
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "vers")] public string? To { get; set; }
+    [SupplyParameterFromQuery(Name = "de")] public string? From { get; set; }
+    [SupplyParameterFromQuery(Name = "terrain")] public string? MySite { get; set; }
+
+    private SitePlan? _plan;
+    private CampGuide? _guide;
+    private IReadOnlyList<GuidePoint> _mine = [];
+    private GuidePoint? _mySite;
+    private GuidePoint? _to;
+    private GuidePoint? _from;
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    /// <summary>Points of interest, then the camper's site.</summary>
+    private IEnumerable<GuidePoint> Destinations => _mySite is { } site ? [.. _guide!.Places, site with { Label = MySiteLabel(site) }] : _guide!.Places;
+
+    /// <summary>The camper's site first, then the points of interest; never the destination.</summary>
+    private IEnumerable<GuidePoint> Starts => (_mySite is { } site ? [site with { Label = MySiteLabel(site) }, .. _guide!.Places] : _guide!.Places)
+        .Where(p => p.Key != _to?.Key);
+
+    private string ResultText => _to is not { } to ? string.Empty
+        : _from is { } from && _guide!.Walk(from, to) is { } walk
+            ? GuidePosition.StraightLine(to, walk)
+            : T($"{to.Label} : choisissez où vous êtes, ou permettez la localisation.", $"{to.Label}: choose where you are, or allow location.");
+
+    private static string MySiteLabel(GuidePoint site) => T($"Mon terrain : {site.Label}", $"My site: {site.Label}");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _plan = await Post.ShownPlanAsync(CancellationToken.None);
+        if (_plan is null) return;
+        if (await Availability.GuideAsync(Post, _plan, Guest?.MemberId, Clock.GetUtcNow().UtcDateTime, CancellationToken.None) is not { } read) return;
+        _guide = read.Guide;
+        _mine = read.Mine;
+        _mySite = _mine.FirstOrDefault(m => m.Key == MySite) ?? _mine.FirstOrDefault();
+        _to = Destinations.FirstOrDefault(p => p.Key == To) ?? (To is null ? null : _guide.Find(To));
+        _from = Starts.FirstOrDefault(p => p.Key == From);
+    }
+
+    private static string Num(decimal value, string format = "0.#") => value.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+}

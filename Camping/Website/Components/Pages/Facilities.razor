@@ -1,0 +1,116 @@
+@page "/salle-et-terrains"
+@inject CampPost Post
+@inject Bookings Bookings
+@inject NavigationManager Navigation
+@inject IOptions<CampOptions> Options
+@using ContractIds = StillDeep.Intelligence.Client.ContractIds
+@using StayLocation = StillDeep.Intelligence.Contracts.V1.StayLocation
+@using StayLocationState = StillDeep.Intelligence.Contracts.V1.StayLocationState
+
+<PageTitle>@T("Salle et terrains", "Hall and sports courts") — @Options.Value.Name</PageTitle>
+
+<section class="panel">
+    <h1>@T("Salle et terrains de sport", "Hall and sports courts")</h1>
+    <p class="muted">@T("La grande salle se loue à l'heure. Les terrains de volleyball, de pétanque et de pickleball sont gratuits pour les campeurs qui logent au camping pendant la réservation.", "The main hall is rented by the hour. The volleyball, petanque and pickleball courts are free for campers staying at the campground during the booking.")</p>
+    <form method="get" action="salle-et-terrains" class="dates">
+        <label>@T("Jour", "Day") <input type="date" name="jour" value="@_day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required /></label>
+        <button type="submit" class="button">@T("Voir les heures libres", "See available hours")</button>
+    </form>
+</section>
+
+@if (_problem is not null)
+{
+    <p class="alert" role="alert">@Messages.Explain(_problem)</p>
+}
+
+@if (_plan is null || (_hours is null && !Answering))
+{
+    <p class="alert" role="alert">@Messages.Explain("store_closed")</p>
+}
+else
+{
+    @foreach (StayLocation place in _plan.Facilities.OrderBy(f => f.Name, StringComparer.Create(SiteLanguage.Current, ignoreCase: true)))
+    {
+        <section class="panel">
+            <h2>@place.DisplayName</h2>
+            <p class="muted">@SitePlan.Summary(place, SiteLanguage.Current) · @SiteRates.Hourly(place, SiteLanguage.Current)</p>
+            <div class="hours">
+                @for (int hour = FirstHour; hour < LastHour; hour++)
+                {
+                    DateTime start = _day.ToDateTime(new TimeOnly(hour, 0));
+                    if (!Answering && _hours?.Bookable(place.LocationId, hour) != true)
+                    {
+                        <span class="hour taken">@HourText(hour)</span>
+                    }
+                    else if (Guest is null)
+                    {
+                        <a class="hour free" href="@($"connexion?retour={Uri.EscapeDataString($"salle-et-terrains?jour={_day:yyyy-MM-dd}")}")">@HourText(hour)@PriceText(place, hour)</a>
+                    }
+                    else
+                    {
+                        <form method="post" class="inline" @formname="@($"book-{place.LocationId}-{hour}")" @onsubmit="() => BookAsync(place.LocationId, start)">
+                            <AntiforgeryToken />
+                            <button type="submit" class="hour free">@HourText(hour)@PriceText(place, hour)</button>
+                        </form>
+                    }
+                }
+            </div>
+        </section>
+    }
+    <p class="muted">@T("Une heure réservée ; pour plus long, réservez les heures suivantes une à une ou demandez à l'accueil.", "One hour per booking; for longer, book the following hours one by one or ask the front desk.")</p>
+}
+
+@code {
+    private const int FirstHour = 8;
+    private const int LastHour = 23;
+
+    [SupplyParameterFromQuery(Name = "jour")] public string? Day { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private DateOnly _day;
+    private SitePlan? _plan;
+    private HourStates? _hours;
+    private string? _problem;
+    private bool _answered;
+
+    /// <summary>An hour was pressed and has no answer yet: its form is drawn even when that hour was taken meanwhile, as on a site's page.</summary>
+    private bool Answering => !_answered && HttpMethods.IsPost(HttpContext.Request.Method);
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    /// <summary>Hour of a cell: « 14:00 ».</summary>
+    private static string HourText(int hour) => SiteLanguage.IsEnglish ? string.Create(CultureInfo.InvariantCulture, $"{hour}:00") : string.Create(CultureInfo.InvariantCulture, $"{hour} h");
+
+    /// <summary>« · $40.00 » after the hour of a place with a rate table: the engine's quote for that hour.</summary>
+    private string PriceText(StayLocation place, int hour) => _hours?.Price(place.LocationId, hour) is { } price ? $" · {Amount(price)}" : string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        DateOnly today = DateOnly.FromDateTime(await Bookings.LocalNowAsync(CancellationToken.None));
+        _day = DateOnly.TryParseExact(Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly d) && d >= today && d <= today.AddDays(90) ? d : today;
+        _plan = await Post.ShownPlanAsync(CancellationToken.None);
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+        => _hours = await Availability.HoursAsync(Post, _day, FirstHour, LastHour - FirstHour, [.. _plan?.Facilities.Where(p => p.PricedByTiers) ?? []], CancellationToken.None);
+
+    private async Task BookAsync(string placeId, DateTime start)
+    {
+        _answered = true;
+        if (Guest is not { } guest)
+        {
+            _problem = "sign_in_required";
+            return;
+        }
+        OrderOutcome outcome = await Bookings.FacilityAsync(guest, ContractIds.ToLong(placeId), start, 1, CancellationToken.None);
+        if (outcome.Order is { } order)
+        {
+            Navigation.NavigateTo($"commande/{order.Token}");
+            return;
+        }
+        if (await Guests.EndAsync(HttpContext, Navigation, outcome.Error, $"salle-et-terrains?jour={_day:yyyy-MM-dd}")) return;
+        _problem = outcome.Error;
+        await ReadAsync();
+    }
+}

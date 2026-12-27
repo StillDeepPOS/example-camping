@@ -1,0 +1,32 @@
+@* Lines and totals of an order, as the sale computed them: lines before taxes, which add up to the subtotal. *@
+<table class="summary">
+    <tbody>
+        @foreach (OrderLine line in Order.Lines)
+        {
+            <tr>
+                <td>@line.Label.Shown</td>
+                <td class="qty">@(line.Quantity == 1 ? string.Empty : line.Quantity.ToString("0.###", CultureInfo.CurrentCulture))</td>
+                <td class="amount">@Amount(line.Total)</td>
+            </tr>
+        }
+    </tbody>
+    <tfoot>
+        @if (Order.Tax.Cents != 0 || Order.Discount.Cents != 0)
+        {
+            <tr><td colspan="2">@T("Sous-total", "Subtotal")</td><td class="amount">@Amount(Order.Subtotal)</td></tr>
+        }
+        @if (Order.Discount.Cents != 0)
+        {
+            <tr><td colspan="2">@T("Rabais", "Discount")</td><td class="amount">-@Amount(Order.Discount)</td></tr>
+        }
+        @if (Order.Tax.Cents != 0)
+        {
+            <tr><td colspan="2">@T("Taxes", "Taxes")</td><td class="amount">@Amount(Order.Tax)</td></tr>
+        }
+        <tr class="total"><td colspan="2">Total</td><td class="amount">@Amount(Order.Total)</td></tr>
+    </tfoot>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public Order Order { get; set; } = null!;
+}

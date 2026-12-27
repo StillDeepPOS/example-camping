@@ -1,0 +1,16 @@
+<dialogs:PosDialog xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:dialogs="using:StillDeep.Examples.Camping.Shell.Dialogs"
+                   xmlns:ui="using:StillDeep.Examples.Camping.Shell.Ui"
+                   x:Class="StillDeep.Examples.Camping.Shell.Dialogs.DateDialog"
+                   Width="380">
+    <!-- One day to choose, from the first one allowed. -->
+    <DockPanel>
+        <ui:DialogFooter x:Name="Footer" DockPanel.Dock="Bottom" />
+        <StackPanel Classes="dialog-body">
+            <TextBlock x:Name="Message" TextWrapping="Wrap" />
+            <TextBlock x:Name="DayLabel" Classes="label" />
+            <CalendarDatePicker x:Name="Day" HorizontalAlignment="Stretch" />
+        </StackPanel>
+    </DockPanel>
+</dialogs:PosDialog>

@@ -1,0 +1,32 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/Camping/">
+    <Project Path="Camping/FrontDesk/StillDeep.Examples.Camping.FrontDesk.csproj" />
+    <Project Path="Camping/Store/StillDeep.Examples.Camping.Store.csproj" />
+    <Project Path="Camping/Nightclub/StillDeep.Examples.Camping.Nightclub.csproj" />
+    <Project Path="Camping/Staff/StillDeep.Examples.Camping.Staff.csproj" />
+    <Project Path="Camping/Website/StillDeep.Examples.Camping.Website.csproj" />
+  </Folder>
+  <Folder Name="/Camping/Lib/">
+    <Project Path="Camping/Lib/Common/StillDeep.Examples.Camping.Common.csproj" />
+    <Project Path="Camping/Lib/Screen/StillDeep.Examples.Camping.Screen.csproj" />
+    <Project Path="Camping/Lib/Shell/StillDeep.Examples.Camping.Shell.csproj" />
+  </Folder>
+  <Folder Name="/Example/">
+    <Project Path="Example/FrontDesk/SimpleCamping.FrontDesk.csproj" />
+    <Project Path="Example/Store/SimpleCamping.Store.csproj" />
+    <Project Path="Example/Nightclub/SimpleCamping.Nightclub.csproj" />
+    <Project Path="Example/Staff/SimpleCamping.Staff.csproj" />
+    <Project Path="Example/Website/SimpleCamping.Website.csproj" />
+  </Folder>
+  <Folder Name="/Example/Lib/">
+    <Project Path="Example/Lib/Forms/SimpleCamping.Forms.csproj" />
+    <Project Path="Example/Lib/Core/SimpleCamping.Core.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/StillDeep.Examples.Camping.Tests/StillDeep.Examples.Camping.Tests.csproj" />
+    <Project Path="Tests/StillDeep.Examples.Camping.Website.Tests/StillDeep.Examples.Camping.Website.Tests.csproj" />
+  </Folder>
+</Solution>

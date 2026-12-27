@@ -1,0 +1,148 @@
+@page "/"
+@inject CampPost Post
+@inject Bookings Bookings
+@inject IOptions<CampOptions> Options
+@using StayBookingUnit = StillDeep.Intelligence.Contracts.V1.StayBookingUnit
+@using StayLocation = StillDeep.Intelligence.Contracts.V1.StayLocation
+@using StayLocationState = StillDeep.Intelligence.Contracts.V1.StayLocationState
+
+<PageTitle>@Options.Value.Name — @T("réservation", "booking")</PageTitle>
+<HeadContent>
+    <meta name="description" content="@T($"Réservez votre terrain à {Options.Value.Name}. Choisissez vos dates et consultez les emplacements disponibles sur le plan du camping.", $"Book your site at {Options.Value.Name}. Choose your dates and view available sites on the campground map.")" />
+</HeadContent>
+
+<section class="panel hero">
+    <h1>@T("Réservez votre terrain", "Book your site")</h1>
+    <p class="muted">@T("Choisissez vos dates, puis une zone du camping : les terrains libres pour tout votre séjour s'y affichent.", "Choose your dates, then an area of the campground: it shows the sites available for your whole stay.")</p>
+    @if (_dates is not null)
+    {
+        <DatesForm Dates="_dates" Action="./" />
+    }
+</section>
+
+@if (_plan is null)
+{
+    <p class="alert" role="alert">@Messages.Explain("store_closed")</p>
+}
+else
+{
+    @if (_states is null)
+    {
+        <p class="alert" role="alert">@Messages.Explain("store_closed")</p>
+    }
+    <section class="panel">
+        <h2>@T("Plan du camping", "Campground map")</h2>
+        <div class="map-scroll">
+        <svg class="map camp" viewBox="0 0 1000 700" role="group" aria-label="@T("Plan du camping", "Campground map")">
+            @if (_plan.Root is { } root && SitePlan.Drawing(root) is { } drawing)
+            {
+                @if (drawing.Lake is { } lake)
+                {
+                    <path class="lake" d="@lake" />
+                }
+                @if (drawing.Beach is { } beach)
+                {
+                    <path class="beach" d="@beach" />
+                }
+                @foreach (string road in drawing.Roads)
+                {
+                    <path class="road" d="@road" stroke-width="22" />
+                    <path class="road-line" d="@road" stroke-dasharray="11 11" />
+                }
+                @if (drawing.Entrance is { } entrance)
+                {
+                    MapPoint label = SitePlan.EntranceLabel(entrance);
+                    <circle class="entrance-dot" cx="@Num(entrance.X)" cy="@Num(entrance.Y)" r="@Num(SitePlan.EntranceRadius)" />
+                    <!text class="place" x="@Num(label.X)" y="@Num(label.Y)">@(entrance.Label ?? T("Accueil", "Front desk"))</!text>
+                }
+                @foreach (MapPoint place in drawing.Places)
+                {
+                    MapPoint label = SitePlan.PlaceLabel(place);
+                    <circle class="place-dot" cx="@Num(place.X)" cy="@Num(place.Y)" r="@Num(SitePlan.PlaceRadius)" />
+                    <!text class="place" x="@Num(label.X)" y="@Num(label.Y)">@place.Label</!text>
+                }
+            }
+            @foreach (PlanZone card in _plan.Cards())
+            {
+                string free = FreeText(card.Zone);
+                <a href="@HrefOf(card.Zone)" aria-label="@($"{card.Zone.Name}, {free}")">
+                    <rect class="area" x="@Num(card.Area.X)" y="@Num(card.Area.Y)" width="@Num(card.Area.W)" height="@Num(card.Area.H)" rx="14" />
+                    <g transform="@($"translate({Num(card.Fit.X)} {Num(card.Fit.Y)}) scale({Num(card.Fit.Scale, "0.####")})")">
+                        @foreach (string road in card.Alleys)
+                        {
+                            <path class="alley" d="@road" stroke-width="@Num(6 / card.Fit.Scale)" />
+                        }
+                        @foreach (PlanSite lot in card.Sites)
+                        {
+                            <rect class="@($"site {Css(lot.Site)}")" x="@Num(lot.Box.X)" y="@Num(lot.Box.Y)" width="@Num(lot.Box.W)" height="@Num(lot.Box.H)"
+                                  rx="@Num(8 / card.Fit.Scale)" stroke-width="@Num(1.5m / card.Fit.Scale)" />
+                        }
+                    </g>
+                    <!text class="zone-label" x="@Num(card.Label.X)" y="@Num(card.Label.Y)">@(card.Zone.Name)<tspan class="zone-free" dx="8">@free</tspan></!text>
+                </a>
+            }
+        </svg>
+        </div>
+        <p class="legend"><span class="legend-item"><span class="swatch free"></span> @T("Libre", "Available")</span> <span class="legend-item"><span class="swatch taken"></span> @T("Occupé", "Taken")</span> <span class="legend-item"><span class="swatch blocked"></span> @T("Fermé ou trop petit", "Closed or too small")</span></p>
+        <ul class="zones">
+            @foreach (StayLocation zone in _plan.Zones.Where(HasNights))
+            {
+                <li><a href="@HrefOf(zone)"><strong>@zone.Name</strong> · @FreeText(zone)</a></li>
+            }
+            <li><a href="salle-et-terrains"><strong>@T("Salle et terrains de sport", "Hall and sports courts")</strong> · @T("à l'heure", "by the hour")</a></li>
+        </ul>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "arrivee")] public string? Arrival { get; set; }
+    [SupplyParameterFromQuery(Name = "depart")] public string? Departure { get; set; }
+    [SupplyParameterFromQuery(Name = "personnes")] public string? Party { get; set; }
+
+    /// <summary>Null while the page waits for the store's time: Blazor renders once before.</summary>
+    private StayDates? _dates;
+    private SitePlan? _plan;
+    /// <summary>State of the sites for the dates; null when it could not be read: nothing is then said free nor full.</summary>
+    private IReadOnlyList<SiteState>? _states;
+    private Dictionary<string, SiteState> _stateById = new(StringComparer.Ordinal);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dates = StayDates.Read(Arrival, Departure, Party, DateOnly.FromDateTime(await Bookings.LocalNowAsync(CancellationToken.None)));
+        _plan = await Post.ShownPlanAsync(CancellationToken.None);
+        if (_plan is not null) _states = await Availability.NightsAsync(Post, [.. _plan.Sites], _dates, priced: false, CancellationToken.None);
+        _stateById = (_states ?? []).ToDictionary(s => s.Site.LocationId, StringComparer.Ordinal);
+    }
+
+    private bool HasNights(StayLocation zone) => _plan!.Children(zone.LocationId).Any(c => c.BookingUnit == StayBookingUnit.Night);
+
+    /// <summary>A zone of sites opens its map for the dates; the services zone, the hall and courts page.</summary>
+    private string HrefOf(StayLocation zone) => HasNights(zone) ? $"zone/{zone.LocationId}?{_dates!.Query}" : "salle-et-terrains";
+
+    private string FreeText(StayLocation zone)
+    {
+        int total = _plan!.Children(zone.LocationId).Count(c => c.BookingUnit == StayBookingUnit.Night);
+        int hours = _plan.Children(zone.LocationId).Count(c => c.BookingUnit == StayBookingUnit.Hour);
+        if (total == 0) return T($"{hours} lieux à l'heure", $"{hours} places by the hour");
+        if (_states is null) return T("disponibilité non lue", "availability not read");
+        int free = _states.Count(s => s.Site.ParentId == zone.LocationId && s.Bookable);
+        return free == 0 ? T("complet", "full")
+            : T($"{free} {(free <= 1 ? "libre" : "libres")} sur {total}", $"{free} of {total} available");
+    }
+
+    /// <summary>
+    /// State of a site for the chosen dates. The hall and courts are rented by the hour: neutral here, their hour grid
+    /// says what is free. A site whose state was not read is neutral too.
+    /// </summary>
+    private string Css(StayLocation site) => site.BookingUnit == StayBookingUnit.Hour
+        ? "hour"
+        : _stateById.GetValueOrDefault(site.LocationId) switch
+        {
+            null => "hour",
+            { Bookable: true } => "free",
+            { State: StayLocationState.Blocked } => "blocked",
+            _ => "taken",
+        };
+
+    private static string Num(decimal value, string format = "0.#") => value.ToString(format, CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,177 @@
+@page "/commande/{Token:guid}"
+@inject Bookings Bookings
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IOptions<CampOptions> Options
+
+<PageTitle>@T("Votre commande", "Your order") — @Options.Value.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+@if (_order is null || _order.State == OrderState.Cancelled || Expired)
+{
+    <section class="panel notice">
+        <h1>@T("Commande terminée", "Order ended")</h1>
+        <p>@Messages.Explain(_order is null ? "order_unknown" : "order_expired")</p>
+        <p><a class="button" href="./">@T("Retour au plan du camping", "Back to the campground map")</a></p>
+    </section>
+}
+else
+{
+    <section class="panel">
+        <h1>@_order.Title.Shown</h1>
+        <OrderSummary Order="_order" />
+        @if (_order.TipCents > 0)
+        {
+            <p class="muted">@T($"Pourboire du livreur de {Amount(_order.TipCents)} ajouté au paiement par carte de crédit.", $"Tip of {Amount(_order.TipCents)} for the delivery person added to the credit card payment.")</p>
+        }
+        <p class="hold">@T("Retenu jusqu'à", "Held until") @Bookings.Wall(_order.HeldUntil).ToString("HH:mm", CultureInfo.InvariantCulture).</p>
+    </section>
+
+    @if (_problem is not null)
+    {
+        <p class="alert" role="alert">@(_shown ?? Messages.Explain(_problem))</p>
+    }
+
+    @if (_order.Total.Cents == 0)
+    {
+        <form method="post" class="panel pay" @formname="free" @onsubmit="ConfirmAsync">
+            <AntiforgeryToken />
+            <p>@T("Gratuit pour les campeurs : confirmez la réservation.", "Free for campers: confirm the booking.")</p>
+            <p class="actions"><button type="submit" class="button">@T("Confirmer la réservation", "Confirm the booking")</button></p>
+        </form>
+    }
+    else
+    {
+    @if (_order.Kind is OrderKind.Stay or OrderKind.Facility or OrderKind.Delivery)
+    {
+        @foreach (StillDeep.Intelligence.Contracts.V1.Card card in _cards)
+        {
+            <form method="post" class="panel camp-card" @formname="@(CampCardForm + card.Barcode)" @onsubmit="() => PayWithCampCardAsync(card.Barcode)">
+                <AntiforgeryToken />
+                <p>@T("Carte Camping", "Camping Card") @card.Barcode · @T("solde", "balance") @Amount(card.CurrentBalance)@(Guest is { } holder && !Bookings.IsHolder(card, holder.MemberId) ? T($" (partagée par {card.MemberDisplayName})", $" (shared by {card.MemberDisplayName})") : string.Empty)</p>
+                <button type="submit" class="button">@T("Payer avec cette carte", "Pay with this card")</button>
+            </form>
+        }
+    }
+
+    <form method="post" class="panel pay" @formname="pay" @onsubmit="PayAsync">
+        <AntiforgeryToken />
+        <h2>@T("Paiement par carte de crédit", "Credit card payment")</h2>
+        <p class="muted">@T("Démonstration : rien n'est débité. Carte de test 4242 4242 4242 4242, toute date future, n'importe quel code.", "Demo: nothing is charged. Test card 4242 4242 4242 4242, any future date, any code.")</p>
+        <label>@T("Nom sur la carte", "Name on the card") <input name="holder" autocomplete="cc-name" maxlength="80" required /></label>
+        <label>@T("Numéro de carte", "Card number") <input name="number" autocomplete="cc-number" inputmode="numeric" maxlength="23" required /></label>
+        <div class="pair">
+            <label>@T("Expiration (MM/AA)", "Expiry (MM/YY)") <input name="expiry" autocomplete="cc-exp" placeholder="@T("MM/AA", "MM/YY")" maxlength="7" required /></label>
+            <label>@T("Code de sécurité", "Security code") <input name="code" autocomplete="cc-csc" inputmode="numeric" maxlength="4" required /></label>
+        </div>
+        <p class="actions"><button type="submit" class="button">@T("Payer", "Pay") @Amount(_order.Total)@(_order.TipCents > 0 ? $" + {Amount(_order.TipCents)}" : string.Empty)</button></p>
+    </form>
+    }
+
+    @if (_order.Kind != OrderKind.Account)
+    {
+        <form method="post" class="cancel" @formname="cancel" @onsubmit="CancelAsync">
+            <AntiforgeryToken />
+            <button type="submit" class="button ghost">@T("Annuler la commande", "Cancel the order")</button>
+        </form>
+    }
+}
+
+@code {
+    [Parameter] public Guid Token { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    /// <summary>Form of a Camping Card: this, then its code.</summary>
+    private const string CampCardForm = "camp-";
+
+    private Order? _order;
+    private string? _problem;
+    private string? _shown;
+    private IReadOnlyList<StillDeep.Intelligence.Contracts.V1.Card> _cards = [];
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    // A payment being checked is not expired: the order stays until the post knows if it was recorded.
+    private bool Expired => _order is { State: OrderState.Held, Unconfirmed: false } order && Clock.GetUtcNow().UtcDateTime > order.HeldUntil;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _order = Bookings.Find(Token, Guest);
+        if (_order is { State: OrderState.Paid } && !HttpMethods.IsPost(HttpContext.Request.Method))
+        {
+            Navigation.NavigateTo($"merci/{Token}");
+            return;
+        }
+        if (HttpMethods.IsPost(HttpContext.Request.Method))
+        {
+            // Pressed on a page left open: an order that ended has no form left to receive it, its page says why.
+            if (_order is null or { State: OrderState.Cancelled } || Expired)
+            {
+                Navigation.NavigateTo($"commande/{Token}");
+                return;
+            }
+            // The card pressed keeps its form, even when the order is paid meanwhile (double click): the order answers.
+            string pressed = (await HttpContext.Request.ReadFormAsync())["_handler"].ToString();
+            if (pressed.StartsWith(CampCardForm, StringComparison.Ordinal)) _cards = [new() { Barcode = pressed[CampCardForm.Length..] }];
+            return;
+        }
+        await ReadCardsAsync();
+    }
+
+    private async Task ReadCardsAsync()
+    {
+        if (_order is { Kind: OrderKind.Stay or OrderKind.Facility or OrderKind.Delivery } && Guest is { } guest)
+        {
+            // Cards the engine says can pay the whole order: a card that does not cover it is not offered.
+            _cards = await Bookings.CampCardsForAsync(Token, guest, CancellationToken.None);
+        }
+    }
+
+    private async Task PayAsync()
+    {
+        if (Guest is not { } guest) return;
+        IFormCollection form = await HttpContext.Request.ReadFormAsync();
+        TestCard card = new(form["holder"].ToString(), form["number"].ToString(), form["expiry"].ToString(), form["code"].ToString(), await Bookings.LocalNowAsync(CancellationToken.None));
+        await DoneAsync(await Bookings.PayAsync(Token, guest, card, CancellationToken.None));
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (Guest is not { } guest) return;
+        await DoneAsync(await Bookings.ConfirmFreeAsync(Token, guest, CancellationToken.None));
+    }
+
+    private async Task PayWithCampCardAsync(string code)
+    {
+        if (Guest is not { } guest) return;
+        await DoneAsync(await Bookings.PayWithCampCardAsync(Token, guest, code, CancellationToken.None));
+    }
+
+    private async Task DoneAsync(OrderOutcome outcome)
+    {
+        if (outcome.Order is { State: OrderState.Paid })
+        {
+            Navigation.NavigateTo($"merci/{Token}");
+            return;
+        }
+        if (await Guests.EndAsync(HttpContext, Navigation, outcome.Error, $"commande/{Token}")) return;
+        _problem = outcome.Error;
+        _shown = outcome.Shown;
+        _order = Bookings.Find(Token, Guest);
+        await ReadCardsAsync();
+    }
+
+    private async Task CancelAsync()
+    {
+        await Bookings.CancelAsync(Token, Guest);
+        if (Bookings.Find(Token, Guest) is not { State: not OrderState.Cancelled } kept)
+        {
+            Navigation.NavigateTo("./");
+            return;
+        }
+        // Its payment went through after all, or nobody knows yet: nothing was cancelled.
+        await DoneAsync(new OrderOutcome(kept, "sale_unconfirmed"));
+    }
+}

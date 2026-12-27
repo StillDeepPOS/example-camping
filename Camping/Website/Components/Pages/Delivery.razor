@@ -1,0 +1,171 @@
+@page "/livraison"
+@inject CampPost Post
+@inject Bookings Bookings
+@inject NavigationManager Navigation
+@inject IOptions<CampOptions> Options
+@using Grpc.Core
+@using StillDeep.Intelligence.Client
+@using Pagination = StillDeep.Intelligence.Contracts.V1.Pagination
+@using Product = StillDeep.Intelligence.Contracts.V1.Product
+@using SearchProductsRequest = StillDeep.Intelligence.Contracts.V1.SearchProductsRequest
+
+<PageTitle>@T("Livraison au terrain", "Delivery to your site") — @Options.Value.Name</PageTitle>
+
+<section class="panel">
+    <h1>@T("Livraison au terrain", "Delivery to your site")</h1>
+    <p class="muted">@T("Le dépanneur vous livre à votre terrain : bois, glace, épicerie, collations.", "The camp store delivers to your site: firewood, ice, groceries, snacks.")
+        @if (_fee is { } fee)
+        {
+            <text> </text>@T($"Livraison {Amount(fee)}, pourboire au choix.", $"Delivery {Amount(fee)}, tip of your choice.")
+        }
+    </p>
+</section>
+
+@if (Guest is null)
+{
+    <section class="panel notice">
+        <p>@Messages.Explain("sign_in_required")</p>
+        <p><a class="button" href="connexion?retour=livraison">@T("Se connecter", "Sign in")</a></p>
+    </section>
+}
+else if (_refused is not null)
+{
+    <p class="alert" role="alert">@Messages.Explain(_refused)</p>
+}
+else if (_stay is null)
+{
+    <section class="panel notice">
+        <p>@Messages.Explain("delivery_no_stay")</p>
+        <p><a class="button" href="./">@T("Réserver un terrain", "Book a site")</a></p>
+    </section>
+}
+else
+{
+    @if (_problem is not null)
+    {
+        <p class="alert" role="alert">@Messages.Explain(_problem)</p>
+    }
+    <form method="post" @formname="deliver" @onsubmit="OrderAsync">
+        <AntiforgeryToken />
+        <section class="panel">
+            <p>@T("Livré à", "Delivered to") <strong>@Bookings.Place(_stay)</strong>.</p>
+            @foreach (IGrouping<string, Product> group in _items.Select(Shown).GroupBy(p => p.CategoryName.Length > 0 ? p.CategoryName : T("Autres", "Other")))
+            {
+                <h2>@group.Key</h2>
+                <ul class="items">
+                    @foreach (Product product in group.OrderBy(p => p.DisplayName, StringComparer.Create(SiteLanguage.Current, ignoreCase: true)))
+                    {
+                        <li>
+                            <label>
+                                <span>@product.DisplayName</span>
+                                <span class="price">@_format?.TilePrice(product.TilePrice)</span>
+                                <input type="number" name="q-@(product.ProductId)" min="0" max="20" value="0" />
+                            </label>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        <section class="panel">
+            <h2>@T("Pourboire du livreur", "Tip for the delivery person")</h2>
+            <div class="tips">
+                @foreach (long tip in Bookings.Tips)
+                {
+                    <label><input type="radio" name="tip" value="@tip" checked="@(tip == 200)" /> @(tip == 0 ? T("Aucun", "None") : Amount(tip))</label>
+                }
+            </div>
+            <p class="muted">@T("Le pourboire s'ajoute au paiement par carte de crédit.", "The tip is added to the credit card payment.")</p>
+            <p class="actions"><button type="submit" class="button">@T("Commander", "Order")</button></p>
+        </section>
+    </form>
+}
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private StillDeep.Intelligence.Contracts.V1.Stay? _stay;
+    /// <summary>The stay or the items could not be read: said as it is, never as « you are not staying here ».</summary>
+    private string? _refused;
+    /// <summary>
+    /// Items delivered, read from the contract in the company's language (chosen by category): their price is written
+    /// as a tile (<c>Product.tile_price</c>: fixed, range, open or missing).
+    /// </summary>
+    private IReadOnlyList<Product> _items = [];
+    /// <summary>
+    /// The same items named in the page's language (name and category); the list above, in the company's language,
+    /// picks the delivered items.
+    /// </summary>
+    private Dictionary<string, Product> _named = [];
+    /// <summary>Amounts formatted in the page's language.</summary>
+    private ScreenFormat? _format;
+    private string? _problem;
+    /// <summary>Price of the delivery right now, the one the sale will take; null until the catalogue is read.</summary>
+    private StillDeep.Intelligence.Contracts.V1.Money? _fee;
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Guest is not { } guest) return;
+        if (Post.Contract is not { } contract)
+        {
+            _refused = "store_closed";
+            return;
+        }
+        GuestStay read = await Bookings.CurrentStayAsync(guest, CancellationToken.None);
+        if (await Guests.EndAsync(HttpContext, Navigation, read.Refused, "livraison")) return;
+        (_stay, _refused) = (read.Stay, read.Refused);
+        if (_stay is null) return;
+        PageContract page = contract.In(SiteLanguage.Current);
+        _format = page.Format;
+        try
+        {
+            IReadOnlyList<Product> items = await SearchAsync(contract.French);
+            _items = [.. items.Where(p => p.IsActive && p.IsIntegerQuantity && !DeliveryCatalog.Excluded(p.Sku, p.CategoryName))];
+            _fee = items.FirstOrDefault(p => p.Sku == CampItems.DeliverySku)?.PriceNow;
+            _named = (await SearchAsync(page)).DistinctBy(p => p.ProductId).ToDictionary(p => p.ProductId, StringComparer.Ordinal);
+        }
+        catch (RpcException ex) when (Refusal.Of(ex).LinkDown)
+        {
+            _refused = "store_closed";
+        }
+    }
+
+    /// <summary>
+    /// Camp store items named in the language of <paramref name="page"/>, as the catalogue returns them.
+    /// </summary>
+    private static async Task<IReadOnlyList<Product>> SearchAsync(PageContract page)
+        => (await page.Client.Catalog.SearchProductsAsync(new SearchProductsRequest
+        {
+            ProductKind = "boutique",
+            Locale = page.Culture.Name,
+            Pagination = new Pagination { Page = 1, PageSize = 200 },
+        })).Items;
+
+    /// <summary>The item named in the page's language; without a translation, as the company names it.</summary>
+    private Product Shown(Product product) => _named.GetValueOrDefault(product.ProductId) ?? product;
+
+    private async Task OrderAsync()
+    {
+        if (Guest is not { } guest) return;
+        IFormCollection form = await HttpContext.Request.ReadFormAsync();
+        List<(long ProductId, int Quantity)> wanted = [];
+        foreach (Product product in _items)
+        {
+            if (ContractIds.TryLong(product.ProductId, out long id)
+                && int.TryParse(form[$"q-{product.ProductId}"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int quantity) && quantity > 0)
+            {
+                wanted.Add((id, quantity));
+            }
+        }
+        long tip = long.TryParse(form["tip"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out long t) ? t : -1;
+        OrderOutcome outcome = await Bookings.DeliveryAsync(guest, wanted, tip, CancellationToken.None);
+        if (outcome.Order is { } order)
+        {
+            Navigation.NavigateTo($"commande/{order.Token}");
+            return;
+        }
+        if (await Guests.EndAsync(HttpContext, Navigation, outcome.Error, "livraison")) return;
+        _problem = outcome.Error;
+    }
+}

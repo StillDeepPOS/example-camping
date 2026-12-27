@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Guards of the example screens: read the sources and the screen logic of the desktop posts (Shell, Screen), on a
+    simulated contract link. No engine, no database, no server.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- Same target as the desktop Shell it references (Directory.Build.props, DeskWindows). -->
+    <TargetFramework Condition=" '$(DeskWindows)' == 'true' ">net11.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Camping\Lib\Shell\StillDeep.Examples.Camping.Shell.csproj" />
+    <ProjectReference Include="..\..\Camping\Lib\Screen\StillDeep.Examples.Camping.Screen.csproj" />
+    <ProjectReference Include="..\..\Camping\FrontDesk\StillDeep.Examples.Camping.FrontDesk.csproj" />
+    <ProjectReference Include="..\..\Camping\Store\StillDeep.Examples.Camping.Store.csproj" />
+    <ProjectReference Include="..\..\Camping\Nightclub\StillDeep.Examples.Camping.Nightclub.csproj" />
+    <ProjectReference Include="..\..\Camping\Staff\StillDeep.Examples.Camping.Staff.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\Camping\Store\pos.json" Link="pos.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

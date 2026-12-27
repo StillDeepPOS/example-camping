@@ -1,0 +1,68 @@
+@inherits LayoutComponentBase
+@inject IOptions<CampOptions> Options
+@inject Guests Guests
+@inject NavigationManager Navigation
+
+<header class="top">
+    <div class="wrap top-bar">
+        <a class="brand" href="./">@Options.Value.Name</a>
+        <nav>
+            <a href="./">@T("Plan du camping", "Campground map")</a>
+            <a href="salle-et-terrains">@T("Salle et terrains", "Hall and sports courts")</a>
+            <a href="livraison">@T("Livraison", "Delivery")</a>
+            <a href="guide">@T("Me guider", "Find my way")</a>
+            @if (Guest is { } guest)
+            {
+                <a href="compte">@T("Mon compte", "My account")</a>
+                <form method="post" class="inline" @formname="sign-out" @onsubmit="SignOutAsync">
+                    <AntiforgeryToken />
+                    <button type="submit" class="link">@T("Se déconnecter", "Sign out")</button>
+                </form>
+            }
+            else
+            {
+                <a href="connexion">@T("Se connecter", "Sign in")</a>
+            }
+            @* Language switch: the same page in the other language, named in that language. *@
+            <a class="lang" href="@OtherLanguage" lang="@T("en-CA", "fr-CA")" hreflang="@T("en", "fr")">
+                <span class="lang-name">@T("English", "Français")</span>
+                <span class="lang-code" aria-hidden="true">@T("EN", "FR")</span>
+            </a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap">
+    @Body
+</main>
+
+<footer class="foot">
+    <div class="wrap foot-bar">
+        <span>@T("Réservation en ligne propulsée par", "Online booking powered by")</span>
+        <a class="foot-brand" href="@SiteUrl">
+            <picture>
+                <source srcset="stilldeep-dark.svg" media="(prefers-color-scheme: dark)" />
+                <img src="stilldeep-light.svg" alt="" width="20" height="20" />
+            </picture>
+            <strong>StillDeep</strong>
+        </a>
+    </div>
+</footer>
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    /// <summary>The current page in the other language (address relative to the website's base).</summary>
+    private string OtherLanguage => SiteLanguage.WithLanguage(SiteLanguage.Relative(HttpContext.Request), SiteLanguage.IsEnglish ? "fr" : "en");
+
+    /// <summary>StillDeep's website in the page's language: /fr or / after the configured address.</summary>
+    private string SiteUrl => SiteLanguage.SiteIn(Options.Value.SiteUrl);
+
+    private async Task SignOutAsync()
+    {
+        await Guests.SignOutAsync(HttpContext, CancellationToken.None);
+        Navigation.NavigateTo("./");
+    }
+}

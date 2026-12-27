@@ -1,0 +1,62 @@
+<shell:PosView xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:shell="using:StillDeep.Examples.Camping.Shell"
+               x:Class="StillDeep.Examples.Camping.Shell.Views.CourtsView">
+    <!--
+      Hall and sports courts: one row per place, one box per hour of the day. A free hour is touched, then its length: the
+      rental goes into the sale.
+    -->
+    <shell:PosView.Styles>
+        <Style Selector="Button.hour">
+            <Setter Property="MinHeight" Value="46" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource MapFreeBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MapFreeLineBrush}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.hour:disabled"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="Button.hour.booked"><Setter Property="Background" Value="{DynamicResource MapBookedBrush}" /></Style>
+        <Style Selector="Button.hour.inhouse">
+            <Setter Property="Background" Value="{DynamicResource MapInHouseBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.hour.blocked, Button.hour.past">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+        <Style Selector="Button.hour.held">
+            <Setter Property="Background" Value="{DynamicResource CopperSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource CopperInkBrush}" />
+        </Style>
+        <Style Selector="Button.hour.chosen">
+            <Setter Property="Background" Value="{DynamicResource CopperBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnCopperBrush}" />
+        </Style>
+    </shell:PosView.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button x:Name="PreviousButton" Classes="action" Content="‹" Click="OnPrevious" />
+            <CalendarDatePicker x:Name="Day" Width="170" />
+            <Button x:Name="NextButton" Classes="action" Content="›" Click="OnNext" />
+            <Button x:Name="TodayButton" Classes="action" Click="OnToday" />
+            <TextBlock x:Name="DayText" Classes="title" FontSize="18" VerticalAlignment="Center" Margin="8,0" />
+        </WrapPanel>
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto">
+            <Border Classes="card" Padding="18" VerticalAlignment="Top">
+                <Grid x:Name="Hours" MinWidth="1080" ColumnSpacing="4" RowSpacing="10" />
+            </Border>
+        </ScrollViewer>
+        <Border x:Name="Choice" Grid.Row="2" Classes="card" Padding="16,12" IsVisible="False">
+            <WrapPanel ItemSpacing="10" LineSpacing="8">
+                <TextBlock x:Name="ChoiceText" Classes="strong" VerticalAlignment="Center" />
+                <Border Classes="segments"><StackPanel x:Name="Lengths" Orientation="Horizontal" /></Border>
+                <TextBlock x:Name="PriceText" Classes="muted" VerticalAlignment="Center" />
+                <Button x:Name="BookButton" Classes="primary" Click="OnBook" />
+            </WrapPanel>
+        </Border>
+    </Grid>
+</shell:PosView>

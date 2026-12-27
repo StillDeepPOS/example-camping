@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    Simple Camping booking website: free sites, booking and payment, in two pages rendered on the server. Every call to
+    StillDeep is in SimpleCamping.Core (Stays and OnlineBooking). Windows, Linux and macOS.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SimpleCamping.Website</RootNamespace>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Core\SimpleCamping.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="pos.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\demo\demo-identity.enc" Link="demo-identity.enc" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,134 @@
+@page "/book"
+@inject StillDeepPost Post
+
+@* Three states of one page: sign in, check the total and pay, done. *@
+@if (_refused is not null)
+{
+    <p class="refused">@_refused</p>
+}
+
+@if (_sold is not null)
+{
+    <h2>@Lang.T("Réservation payée", "Booking paid")</h2>
+    <p>@Lang.T($"Facture {_sold.ReceiptNumber}", $"Invoice {_sold.ReceiptNumber}") · @Post.Format.Money(_sold.GrandTotal)</p>
+    <p><a href="/">@Lang.T("Réserver un autre séjour", "Book another stay")</a></p>
+}
+else if (_held is not null || CartId is not null)
+{
+    <h2>@Lang.T("Votre séjour", "Your stay")</h2>
+    @if (_held is not null)
+    {
+        <table>
+            @foreach (CartLine line in _held.Lines)
+            {
+                <tr><td>@line.DisplayName</td><td>@Post.Format.Money(line.ShownSubtotal)</td></tr>
+            }
+            <tr><td>@Lang.T("Taxes", "Taxes")</td><td>@Post.Format.Money(_held.TaxTotal)</td></tr>
+            <tr><th>@Lang.T("Total", "Total")</th><th>@Post.Format.Money(_held.GrandTotal)</th></tr>
+        </table>
+    }
+    <form method="post" @formname="pay" @onsubmit="PayAsync">
+        <AntiforgeryToken />
+        <input type="hidden" name="CartId" value="@(_held?.CartId ?? CartId)" />
+        @if (_held is not null || Post.Online.Holds(CartId))
+        {
+            <button>@Lang.T("Payer (démo : aucune carte débitée)", "Pay (demo: no card is charged)")</button>
+        }
+    </form>
+    <p><a href="/">@Lang.T("Choisir un autre séjour", "Choose another stay")</a></p>
+}
+else
+{
+    <h2>@Lang.T("Vous êtes campeur ici ?", "Are you a camper here?")</h2>
+    <form method="post" @formname="hold" @onsubmit="HoldAsync">
+        <AntiforgeryToken />
+        <label>@Lang.T("Courriel", "Email") <input type="email" name="Email" required value="@(Email ?? DemoEmail)" /></label>
+        <label>@Lang.T("Mot de passe", "Password") <input type="password" name="Password" required /></label>
+        <button>@Lang.T("Continuer", "Continue")</button>
+    </form>
+    @if (Post.Local.DemoMode)
+    {
+        <p>@Lang.T($"Démonstration : {DemoEmail}, mot de passe {Post.Local.DemoPassword}", $"Demo: {DemoEmail}, password {Post.Local.DemoPassword}")</p>
+    }
+}
+
+@code {
+    private string DemoEmail => Post.Local.DemoMode ? "campeur1@example.com" : string.Empty;
+
+    [SupplyParameterFromQuery(Name = "site")] private string? Site { get; set; }
+    [SupplyParameterFromQuery(Name = "arrival")] private string? Arrival { get; set; }
+    [SupplyParameterFromQuery(Name = "departure")] private string? Departure { get; set; }
+    [SupplyParameterFromQuery(Name = "people")] private string? People { get; set; }
+
+    [SupplyParameterFromForm(FormName = "hold")] private string? Email { get; set; }
+    [SupplyParameterFromForm(FormName = "hold")] private string? Password { get; set; }
+    [SupplyParameterFromForm(FormName = "pay")] private string? CartId { get; set; }
+
+    [CascadingParameter] private HttpContext Http { get; set; } = null!;
+
+    private Cart? _held;
+    private Transaction? _sold;
+    private string? _refused;
+
+    /// <summary>The nights are held for the guest, and the engine gives the taxes and the total.</summary>
+    private async Task HoldAsync()
+    {
+        if (Home.Day(Arrival) is not { } arrival || Home.Day(Departure) is not { } departure)
+        {
+            _refused = Lang.T("Choisissez d'abord vos dates et votre terrain.", "Choose your dates and your site first.");
+            return;
+        }
+        try
+        {
+            _held = await Post.Online.HoldAsync(Email ?? string.Empty, Password ?? string.Empty, Http.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+                Site ?? string.Empty, arrival, departure, Home.Party(People));
+        }
+        catch (RpcException ex)
+        {
+            _refused = Post.Explain(ex);
+        }
+    }
+
+    /// <summary>
+    /// The visitor pays: this is a new request, so the booking is read again first. A form is only received by a page that
+    /// draws it, before <see cref="PayAsync"/> is called.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        if (CartId is null) return;
+        try
+        {
+            _held = await Post.Online.HeldAsync(CartId);
+        }
+        catch (RpcException ex)
+        {
+            _refused = Post.Explain(ex);
+        }
+    }
+
+    /// <summary>
+    /// Until the sale is completed the button stays: pressed again, it finishes the same payment (the card is charged once).
+    /// </summary>
+    private async Task PayAsync()
+    {
+        _refused = null;
+        try
+        {
+            // Your payment provider charges the card here, for the total of the cart, and gives its approval number.
+            _sold = await Post.Online.PayAsync(CartId ?? string.Empty, () => Task.FromResult("DEMO-" + Guid.NewGuid().ToString("N")[..8]));
+            if (_sold is null)
+            {
+                _refused = Lang.T("Votre réservation n'est pas encore terminée. Appuyez de nouveau sur Payer : votre carte n'est jamais débitée deux fois.",
+                    "Your booking is not completed yet. Press Pay again: your card is never charged twice.");
+            }
+        }
+        catch (RpcException ex)
+        {
+            _refused = Post.Explain(ex);
+        }
+        catch (KeyNotFoundException)
+        {
+            _refused = Lang.T("Cette réservation n'est plus retenue. Recommencez.", "This booking is no longer held. Start again.");
+        }
+    }
+}

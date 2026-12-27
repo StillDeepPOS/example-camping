@@ -1,0 +1,73 @@
+@page "/"
+@inject StillDeepPost Post
+
+@* The nights and the party, then the grid of the sites: the free ones show their price and are booked by a click. *@
+<form method="get">
+    <label>@Lang.T("Arrivée", "Arrival") <input type="date" name="arrival" value="@Iso(_arrival)" /></label>
+    <label>@Lang.T("Départ", "Departure") <input type="date" name="departure" value="@Iso(_departure)" /></label>
+    <label>@Lang.T("Personnes", "People") <input type="number" name="people" min="1" max="20" value="@_people" /></label>
+    <button>@Lang.T("Voir les terrains", "Show the sites")</button>
+</form>
+
+@if (_refused is not null)
+{
+    <p class="refused">@_refused</p>
+}
+else
+{
+    @if (_squares.All(square => square.Quote is null))
+    {
+        <p>@Lang.T("Aucun terrain libre pour ces dates.", "No free site for these dates.")</p>
+    }
+    <div class="grid">
+        @foreach (SiteSquare square in _squares)
+        {
+            string name = square.Site.Code.Length > 0 ? square.Site.Code : square.Site.Name;
+            if (square.Quote is { } quote)
+            {
+                <a href="/book?site=@square.Site.LocationId&arrival=@Iso(_arrival)&departure=@Iso(_departure)&people=@_people"><b>@name</b> @Post.Format.Money(quote.Total)</a>
+            }
+            else
+            {
+                <span><b>@name</b> @Lang.T("Pas libre", "Not free")</span>
+            }
+        }
+    </div>
+    <p>@Lang.T("Prix avant taxes, pour tout le séjour.", "Prices before taxes, for the whole stay.")</p>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "arrival")] private string? Arrival { get; set; }
+    [SupplyParameterFromQuery(Name = "departure")] private string? Departure { get; set; }
+    [SupplyParameterFromQuery(Name = "people")] private string? People { get; set; }
+
+    private DateTime _arrival;
+    private DateTime _departure;
+    private int _people;
+    private IReadOnlyList<SiteSquare> _squares = [];
+    private string? _refused;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _arrival = Day(Arrival) ?? await Post.Stays.TodayAsync();
+            _departure = Day(Departure) ?? _arrival.AddDays(1);
+            _people = Party(People);
+            _squares = await Post.Stays.GridAsync(_arrival, _departure, _people);
+        }
+        catch (RpcException ex)
+        {
+            // Impossible dates, server unreachable...: the engine's own text.
+            _refused = Post.Explain(ex);
+        }
+    }
+
+    internal static DateTime? Day(string? iso)
+        => DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day) && day < DateTime.MaxValue.Date ? day : null;
+
+    /// <summary>The party of the address; unreadable or missing, two people.</summary>
+    internal static int Party(string? people) => int.TryParse(people, NumberStyles.None, CultureInfo.InvariantCulture, out int count) ? count : 2;
+
+    private static string Iso(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

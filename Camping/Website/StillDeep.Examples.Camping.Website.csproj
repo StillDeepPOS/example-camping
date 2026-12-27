@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    Booking website of StillDeep Camping: a web_storefront post linked in process (Pos.Lib), pages rendered on the
+    server without a circuit. Orders and payments (stays, hall and courts, Camping Card, delivery to the site,
+    account), map, zones, sites and their state, guiding and the camper's account go through the post's public
+    contract (SiteContract); Pos.Lib only starts the post (CampPost).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Common\StillDeep.Examples.Camping.Common.csproj" />
+    <PackageReference Include="StillDeep.Pos.Lib" />
+    <!-- Public contract on the direct link of the website's post (SiteContract). -->
+    <PackageReference Include="StillDeep.Intelligence.Client" />
+    <InternalsVisibleTo Include="StillDeep.Examples.Camping.Website.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="pos.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\demo\demo-identity.enc" Link="demo-identity.enc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

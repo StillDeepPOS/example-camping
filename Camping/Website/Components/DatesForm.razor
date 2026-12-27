@@ -1,0 +1,26 @@
+@* Dates of the stay, sent in the address (GET): the page reads them again, bounds them and says when it could not follow them. *@
+<form method="get" action="@Action" class="dates">
+    <label>@T("Arrivée", "Arrival") <input type="date" name="arrivee" value="@Dates.Arrival.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required /></label>
+    <label>@T("Départ", "Departure") <input type="date" name="depart" value="@Dates.Departure.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required /></label>
+    <label>@T("Personnes", "People") <input type="number" name="personnes" min="1" max="12" value="@Dates.Party" required /></label>
+    <button type="submit" class="@(Secondary ? "button ghost" : "button")">@T("Voir les terrains libres", "See available sites")</button>
+</form>
+@if (Dates.Problem is { } problem)
+{
+    <p class="alert" role="alert">@Messages.Explain(problem)</p>
+}
+<p class="muted">@Summary</p>
+
+@code {
+    [Parameter, EditorRequired] public StayDates Dates { get; set; } = null!;
+
+    [Parameter] public string Action { get; set; } = "./";
+
+    /// <summary>On a page whose main action is elsewhere (a site's page): secondary button.</summary>
+    [Parameter] public bool Secondary { get; set; }
+
+    /// <summary>« 2 nights, Saturday, November 8 to Monday, November 10. »</summary>
+    private string Summary => SiteLanguage.IsEnglish
+        ? string.Create(SiteLanguage.English, $"{Dates.Nights} {(Dates.Nights == 1 ? "night" : "nights")}, {Dates.Arrival:dddd, MMMM d} to {Dates.Departure:dddd, MMMM d}.")
+        : string.Create(SiteLanguage.French, $"{Dates.Nights} {(Dates.Nights <= 1 ? "nuit" : "nuits")}, du {Dates.Arrival:dddd d MMMM} au {Dates.Departure:dddd d MMMM}.");
+}

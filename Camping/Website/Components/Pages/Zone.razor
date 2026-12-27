@@ -1,0 +1,125 @@
+@page "/zone/{Id:long}"
+@inject CampPost Post
+@inject Bookings Bookings
+@inject IOptions<CampOptions> Options
+@using ContractIds = StillDeep.Intelligence.Client.ContractIds
+@using StayLocation = StillDeep.Intelligence.Contracts.V1.StayLocation
+@using StayLocationState = StillDeep.Intelligence.Contracts.V1.StayLocationState
+
+<PageTitle>@(_zone?.Name ?? T("Zone", "Area")) — @Options.Value.Name</PageTitle>
+
+@if (_plan is null || _zone is null)
+{
+    <section class="panel notice">
+        <h1>@T("Zone introuvable", "Area not found")</h1>
+        <p><a class="button" href="./">@T("Retour au plan du camping", "Back to the campground map")</a></p>
+    </section>
+}
+else
+{
+    <section class="panel">
+        <p><a href="@($"./?{_dates.Query}")">← @T("Plan du camping", "Campground map")</a></p>
+        <h1>@_zone.Name</h1>
+        @if (!string.IsNullOrWhiteSpace(_zone.Description))
+        {
+            <p class="muted">@_zone.Description</p>
+        }
+        <DatesForm Dates="_dates" Action="@($"zone/{_zone.LocationId}")" />
+    </section>
+
+    if (_states is null)
+    {
+        <p class="alert" role="alert">@Messages.Explain("store_closed")</p>
+        return;
+    }
+
+    <section class="panel">
+        <div class="map-scroll">
+        <svg class="map zone" viewBox="@($"0 0 1000 {Num(_plan.HeightOf(_zone))}")" role="group" aria-label="@T("Plan de la zone", "Map of the area")">
+            @{ MapDrawing drawing = SitePlan.Drawing(_zone); }
+            @if (drawing.Lake is { } lake)
+            {
+                <path class="lake" d="@lake" />
+            }
+            @if (drawing.Beach is { } beach)
+            {
+                <path class="beach" d="@beach" />
+            }
+            @foreach (string road in drawing.Roads)
+            {
+                <path class="road" d="@road" stroke-width="40" />
+                <path class="road-line" d="@road" stroke-dasharray="20 20" />
+            }
+            @foreach (SiteState state in _states)
+            {
+                if (SitePlan.Box(state.Site) is not { } box) continue;
+                string css = state.Bookable ? "site free" : state.State == StayLocationState.Blocked ? "site blocked" : "site taken";
+                @if (state.Bookable)
+                {
+                    <a href="@($"terrain/{state.Site.LocationId}?{_dates.Query}")">
+                        <rect class="@css" x="@Num(box.X)" y="@Num(box.Y)" width="@Num(box.W)" height="@Num(box.H)" rx="14" />
+                        <!text class="site-label" x="@Num(box.X + box.W / 2)" y="@Num(box.Y + box.H / 2)">@SitePlan.CodeOf(state.Site)</!text>
+                    </a>
+                }
+                else
+                {
+                    <rect class="@css" x="@Num(box.X)" y="@Num(box.Y)" width="@Num(box.W)" height="@Num(box.H)" rx="14" />
+                    <!text class="site-label" x="@Num(box.X + box.W / 2)" y="@Num(box.Y + box.H / 2)">@SitePlan.CodeOf(state.Site)</!text>
+                }
+            }
+        </svg>
+        </div>
+        <p class="legend"><span class="legend-item"><span class="swatch free"></span> @T("Libre", "Available")</span> <span class="legend-item"><span class="swatch taken"></span> @T("Occupé", "Taken")</span> <span class="legend-item"><span class="swatch blocked"></span> @T("Fermé ou trop petit", "Closed or too small")</span></p>
+    </section>
+
+    <section class="panel">
+        <h2>@T("Terrains libres pour vos dates", "Sites available for your dates")</h2>
+        @if (!_states.Any(s => s.Bookable))
+        {
+            <p class="muted">@T("Aucun terrain libre pour tout le séjour dans cette zone : essayez d'autres dates ou une autre zone.", "No site in this area is available for the whole stay: try other dates or another area.")</p>
+        }
+        <ul class="sites">
+            @foreach (SiteState state in _states.Where(s => s.Bookable))
+            {
+                <li>
+                    <a class="site-link" href="@($"terrain/{state.Site.LocationId}?{_dates.Query}")"><strong>@SitePlan.CodeOf(state.Site)</strong></a>
+                    <span class="muted">@SitePlan.Summary(state.Site, SiteLanguage.Current)</span>
+                    @if (state.Price is { } price)
+                    {
+                        <span class="price">@price</span>
+                    }
+                    else if (state.Refusal is { } refusal)
+                    {
+                        <span class="muted">@refusal</span>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+    [SupplyParameterFromQuery(Name = "arrivee")] public string? Arrival { get; set; }
+    [SupplyParameterFromQuery(Name = "depart")] public string? Departure { get; set; }
+    [SupplyParameterFromQuery(Name = "personnes")] public string? Party { get; set; }
+
+    private StayDates _dates = null!;
+    private SitePlan? _plan;
+    private StayLocation? _zone;
+    /// <summary>State of the sites for the dates; null when it could not be read.</summary>
+    private IReadOnlyList<SiteState>? _states;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dates = StayDates.Read(Arrival, Departure, Party, DateOnly.FromDateTime(await Bookings.LocalNowAsync(CancellationToken.None)));
+        _plan = await Post.ShownPlanAsync(CancellationToken.None);
+        _zone = _plan?.Zones.FirstOrDefault(z => z.LocationId == ContractIds.Text(Id));
+        if (_plan is not null && _zone is { } zone)
+        {
+            _states = await Availability.NightsAsync(Post, [.. _plan.Sites.Where(s => s.ParentId == zone.LocationId)], _dates, priced: true, CancellationToken.None);
+        }
+    }
+
+    private static string Num(decimal value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+}

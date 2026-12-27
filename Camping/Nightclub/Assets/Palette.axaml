@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Colours of the nightclub over the ones of the campground (Shell/Theme/Palette.axaml): violet and pink, on a dark room. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="PrimaryBrush" Color="#FF5B2FA8" />
+            <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#FF482390" />
+            <SolidColorBrush x:Key="FocusBrush" Color="#FF5B2FA8" />
+            <SolidColorBrush x:Key="SelectedBrush" Color="#FFE8DDFA" />
+            <SolidColorBrush x:Key="SelectedHoverBrush" Color="#FFDCCDF6" />
+            <SolidColorBrush x:Key="OnSelectedBrush" Color="#FF3F1D80" />
+            <SolidColorBrush x:Key="HighlightBrush" Color="#FFF1EAFC" />
+            <SolidColorBrush x:Key="CopperBrush" Color="#FFE0559A" />
+            <SolidColorBrush x:Key="CopperHiBrush" Color="#FFEA7FB3" />
+            <SolidColorBrush x:Key="CopperEdgeBrush" Color="#FFB83A78" />
+            <SolidColorBrush x:Key="CopperSoftBrush" Color="#FFFBE0EE" />
+            <SolidColorBrush x:Key="CopperInkBrush" Color="#FF7F1B4E" />
+            <SolidColorBrush x:Key="TagBrush" Color="#FFE0559A" />
+            <SolidColorBrush x:Key="TagLineBrush" Color="#FFB83A78" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="PageBrush" Color="#FF100C1A" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#FF1B1530" />
+            <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FF0B0814" />
+            <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#FF261D42" />
+            <SolidColorBrush x:Key="TabPillBrush" Color="#FF34265C" />
+            <SolidColorBrush x:Key="StoneBrush" Color="#FF2F2748" />
+            <SolidColorBrush x:Key="EdgeBrush" Color="#FF43376A" />
+            <SolidColorBrush x:Key="RuleBrush" Color="#FF6A5C96" />
+            <SolidColorBrush x:Key="TextBrush" Color="#FFF2EEFB" />
+            <SolidColorBrush x:Key="MutedBrush" Color="#FFB3A9CE" />
+            <SolidColorBrush x:Key="PrimaryBrush" Color="#FFC9A7FF" />
+            <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#FFD8BFFF" />
+            <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FF1E0B45" />
+            <SolidColorBrush x:Key="FocusBrush" Color="#FFC9A7FF" />
+            <SolidColorBrush x:Key="SelectedBrush" Color="#FF3A2870" />
+            <SolidColorBrush x:Key="SelectedHoverBrush" Color="#FF473388" />
+            <SolidColorBrush x:Key="OnSelectedBrush" Color="#FFE5D8FF" />
+            <SolidColorBrush x:Key="HighlightBrush" Color="#FF271C47" />
+            <SolidColorBrush x:Key="CopperBrush" Color="#FFFF7AB8" />
+            <SolidColorBrush x:Key="CopperHiBrush" Color="#FFFF9ACA" />
+            <SolidColorBrush x:Key="CopperEdgeBrush" Color="#FFFFB0D6" />
+            <SolidColorBrush x:Key="OnCopperBrush" Color="#FF3B0520" />
+            <SolidColorBrush x:Key="CopperSoftBrush" Color="#FF47173A" />
+            <SolidColorBrush x:Key="CopperInkBrush" Color="#FFFFC2DE" />
+            <SolidColorBrush x:Key="TagBrush" Color="#FFFF7AB8" />
+            <SolidColorBrush x:Key="OnTagBrush" Color="#FF3B0520" />
+            <SolidColorBrush x:Key="TagLineBrush" Color="#FFFFB0D6" />
+            <SolidColorBrush x:Key="PhotoBrush" Color="#FF2F2748" />
+            <SolidColorBrush x:Key="HeaderGlassBrush" Color="#C71B1530" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

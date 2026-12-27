@@ -1,0 +1,48 @@
+@page "/merci/{Token:guid}"
+@inject Bookings Bookings
+@inject IOptions<CampOptions> Options
+
+<PageTitle>@T("Merci", "Thank you") — @Options.Value.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+@if (_order is not { State: OrderState.Paid } order)
+{
+    <section class="panel notice">
+        <h1>@T("Commande introuvable", "Order not found")</h1>
+        <p><a class="button" href="./">@T("Retour au plan du camping", "Back to the campground map")</a></p>
+    </section>
+}
+else
+{
+    <section class="panel">
+        <h1>@T("Merci !", "Thank you!")</h1>
+        <p><strong>@order.Title.Shown</strong></p>
+        <p>@(order.Total.Cents == 0 ? T("Réservé, gratuit pour les campeurs.", "Booked, free for campers.") : T($"Payé par {order.PaidWith}.", $"Paid by {order.PaidWith}."))</p>
+        <p>@(order.InvoiceNumbers.Count > 1 ? T("Factures :", "Invoices:") : T("Facture :", "Invoice:")) <strong>@string.Join(", ", order.InvoiceNumbers)</strong></p>
+        <OrderSummary Order="order" />
+        @switch (order.Kind)
+        {
+            case OrderKind.Stay:
+                <p>@T("Présentez-vous à l'accueil à votre arrivée : votre terrain vous attend.", "Stop at the front desk when you arrive: your site is waiting for you.")</p>
+                break;
+            case OrderKind.Delivery:
+                <p>@T("Votre commande part du dépanneur : on vous la livre au terrain.", "Your order is leaving the camp store: it will be delivered to your site.")</p>
+                break;
+            case OrderKind.Card:
+                <p>@T("Votre Carte Camping est créditée : elle paie au dépanneur, à la discothèque et sur le site, avant votre compte.", "Your Camping Card is credited: it pays at the camp store, at the nightclub and on this website, before your account.")</p>
+                break;
+        }
+        <p><a class="button" href="compte">@T("Voir mon compte", "See my account")</a></p>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Token { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private Order? _order;
+
+    protected override void OnInitialized() => _order = Bookings.Find(Token, GuestSession.From(HttpContext.User));
+}

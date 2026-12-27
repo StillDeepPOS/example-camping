@@ -1,0 +1,142 @@
+@page "/terrain/{Id:long}"
+@inject CampPost Post
+@inject Bookings Bookings
+@inject NavigationManager Navigation
+@inject IOptions<CampOptions> Options
+@using ContractIds = StillDeep.Intelligence.Client.ContractIds
+@using StayBookingUnit = StillDeep.Intelligence.Contracts.V1.StayBookingUnit
+@using StayLocation = StillDeep.Intelligence.Contracts.V1.StayLocation
+@using StayLocationState = StillDeep.Intelligence.Contracts.V1.StayLocationState
+
+<PageTitle>@(_site is null ? T("Terrain", "Site") : _site.DisplayName) — @Options.Value.Name</PageTitle>
+
+@if (_plan is null || _site is null)
+{
+    <section class="panel notice">
+        <h1>@T("Terrain introuvable", "Site not found")</h1>
+        <p><a class="button" href="./">@T("Retour au plan du camping", "Back to the campground map")</a></p>
+    </section>
+}
+else
+{
+    <section class="panel">
+        <p><a href="@($"zone/{_site.ParentId}?{_dates.Query}")">← @(_plan.ZoneOf(_site)?.Name ?? T("Zone", "Area"))</a></p>
+        <h1>@_site.DisplayName</h1>
+        <p>@SitePlan.Summary(_site, SiteLanguage.Current)</p>
+        @if (!string.IsNullOrWhiteSpace(_site.Description))
+        {
+            <p class="muted">@_site.Description</p>
+        }
+        @if (SitePlan.TimeOf(_site.CheckInTime) is { } checkIn && SitePlan.TimeOf(_site.CheckOutTime) is { } checkOut)
+        {
+            <p class="muted">@T($"Arrivée à partir de {checkIn.ToString("H 'h'", SiteLanguage.French)}, départ avant {checkOut.ToString("H 'h'", SiteLanguage.French)}.", $"Check-in from {checkIn.ToString("H:mm", SiteLanguage.English)}, check-out by {checkOut.ToString("H:mm", SiteLanguage.English)}.")</p>
+        }
+        <DatesForm Dates="_dates" Action="@($"terrain/{_site.LocationId}")" Secondary="true" />
+    </section>
+
+    @if (_problem is not null)
+    {
+        <p class="alert" role="alert">@Messages.Explain(_problem)</p>
+    }
+
+    <section class="panel">
+        @if (_state is null && !Answering)
+        {
+            <p>@Messages.Explain("store_closed")</p>
+        }
+        else if (_state is not { Bookable: true } && !Answering)
+        {
+            <p>@T("Ce terrain n'est pas libre pour tout le séjour demandé : choisissez d'autres dates ou un autre terrain.", "This site is not available for the whole stay you asked for: choose other dates or another site.")</p>
+        }
+        else if (_state?.Refusal is { } refusal && !Answering)
+        {
+            <p>@refusal</p>
+        }
+        else if (Guest is null && !Answering)
+        {
+            <p>@PriceFor <strong>@_state!.Price</strong> @T("avant taxes.", "before taxes.")</p>
+            @if (_state.Detail is { } detail)
+            {
+                <p class="muted">@detail</p>
+            }
+            <p><a class="button" href="@($"connexion?retour={Uri.EscapeDataString($"terrain/{_site.LocationId}?{_dates.Query}")}")">@T("Se connecter pour réserver", "Sign in to book")</a></p>
+        }
+        else
+        {
+            <form method="post" @formname="book" @onsubmit="BookAsync">
+                <AntiforgeryToken />
+                <p>@PriceFor <strong>@_state?.Price</strong> @T($"avant taxes. Le terrain vous est retenu {Options.Value.HoldMinutes} minutes le temps de payer.", $"before taxes. The site is held for you for {Options.Value.HoldMinutes} minutes while you pay.")</p>
+                @if (_state?.Detail is { } detail)
+                {
+                    <p class="muted">@detail</p>
+                }
+                <p class="actions"><button type="submit" class="button">@T("Réserver ce terrain", "Book this site")</button></p>
+            </form>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+    [SupplyParameterFromQuery(Name = "arrivee")] public string? Arrival { get; set; }
+    [SupplyParameterFromQuery(Name = "depart")] public string? Departure { get; set; }
+    [SupplyParameterFromQuery(Name = "personnes")] public string? Party { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private StayDates _dates = null!;
+    private SitePlan? _plan;
+    private StayLocation? _site;
+    private SiteState? _state;
+    private string? _problem;
+    private bool _answered;
+
+    /// <summary>
+    /// « Book » was pressed and has no answer yet: a form is only received by a page that draws it, so it is drawn even when the site
+    /// was taken meanwhile. The engine then says so, and the page shows what is true now.
+    /// </summary>
+    private bool Answering => !_answered && HttpMethods.IsPost(HttpContext.Request.Method);
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    /// <summary>« Price for 2 nights: ».</summary>
+    private string PriceFor => T($"Prix pour {_dates.Nights} {(_dates.Nights <= 1 ? "nuit" : "nuits")} :", $"Price for {_dates.Nights} {(_dates.Nights == 1 ? "night" : "nights")}:");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dates = StayDates.Read(Arrival, Departure, Party, DateOnly.FromDateTime(await Bookings.LocalNowAsync(CancellationToken.None)));
+        _plan = await Post.ShownPlanAsync(CancellationToken.None);
+        _site = _plan?.Find(ContractIds.Text(Id)) is { BookingUnit: StayBookingUnit.Night } site ? site : null;
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        if (_site is not { } shown) return;
+        _state = (await Availability.NightsAsync(Post, [shown], _dates, priced: true, CancellationToken.None))?.FirstOrDefault(s => s.Site.LocationId == shown.LocationId);
+    }
+
+    private async Task BookAsync()
+    {
+        _answered = true;
+        // The dates of the address could not be followed: nothing is booked for others.
+        if (_dates.Problem is { } dates)
+        {
+            _problem = dates;
+            return;
+        }
+        if (Guest is not { } guest || _site is null)
+        {
+            _problem = "sign_in_required";
+            return;
+        }
+        OrderOutcome outcome = await Bookings.StayAsync(guest, ContractIds.ToLong(_site.LocationId), _dates.Arrival, _dates.Departure, _dates.Party, CancellationToken.None);
+        if (outcome.Order is { } order)
+        {
+            Navigation.NavigateTo($"commande/{order.Token}");
+            return;
+        }
+        if (await Guests.EndAsync(HttpContext, Navigation, outcome.Error, $"terrain/{_site.LocationId}?{_dates.Query}")) return;
+        _problem = outcome.Error;
+        await ReadAsync();
+    }
+}

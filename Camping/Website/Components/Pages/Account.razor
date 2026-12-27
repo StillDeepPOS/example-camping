@@ -1,0 +1,211 @@
+@page "/compte"
+@inject Bookings Bookings
+@inject NavigationManager Navigation
+@inject IOptions<CampOptions> Options
+@using BillingAccount = StillDeep.Intelligence.Contracts.V1.BillingAccount
+@using Card = StillDeep.Intelligence.Contracts.V1.Card
+@using ContractIds = StillDeep.Intelligence.Client.ContractIds
+@using CustomerCardOffer = StillDeep.Intelligence.Contracts.V1.CustomerCardOffer
+@using CustomerCardTier = StillDeep.Intelligence.Contracts.V1.CustomerCardTier
+@using Reservation = StillDeep.Intelligence.Contracts.V1.Reservation
+@using Timestamp = Google.Protobuf.WellKnownTypes.Timestamp
+
+<PageTitle>@T("Mon compte", "My account") — @Options.Value.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+@if (Guest is not { } guest)
+{
+    <section class="panel notice">
+        <h1>@T("Mon compte", "My account")</h1>
+        <p>@Messages.Explain("sign_in_required")</p>
+        <p><a class="button" href="connexion?retour=compte">@T("Se connecter", "Sign in")</a></p>
+    </section>
+}
+else if (_account is null)
+{
+    <p class="alert" role="alert">@Messages.Explain("store_closed")</p>
+}
+else
+{
+    <section class="panel">
+        <h1>@guest.DisplayName</h1>
+        @if (_stay is { Refused: not null })
+        {
+            <p class="muted">@Messages.Explain(_stay.Refused)</p>
+        }
+        else if (_stay is { Stay: { } stay })
+        {
+            <p>@T("Vous logez sur", "You are staying on") <strong>@Bookings.Place(stay)</strong> @Until(stay)</p>
+            <p><a class="button ghost" href="livraison">@T("Commander au dépanneur, livré au terrain", "Order from the camp store, delivered to your site")</a></p>
+        }
+        else
+        {
+            <p class="muted">@T("Vous ne logez pas au camping en ce moment.", "You are not staying at the campground right now.") <a href="./">@T("Réserver un terrain", "Book a site")</a></p>
+        }
+    </section>
+
+    @if (_problem is not null)
+    {
+        <p class="alert" role="alert">@Messages.Explain(_problem)</p>
+    }
+
+    <section class="panel">
+        <h2>@T("Factures à payer", "Invoices to pay")</h2>
+        @if (_account.Balance is not { Cents: > 0 })
+        {
+            <p class="muted">@T("Votre compte est à zéro.", "Your account is at zero.")</p>
+        }
+        else
+        {
+            <form method="post" @formname="settle" @onsubmit="SettleAsync">
+                <AntiforgeryToken />
+            <p class="muted">@T("Payez tout votre compte, ou seulement les factures cochées.", "Pay your whole account, or only the checked invoices.")</p>
+            <table class="summary">
+                <tbody>
+                    @foreach (Reservation invoice in _account.Invoices)
+                    {
+                        <tr>
+                            <td><label><input type="checkbox" name="facture" value="@invoice.TransactionId" checked aria-label="@T($"Payer la facture {invoice.Number}", $"Pay invoice {invoice.Number}")" /> @invoice.Number</label> · @Opened(invoice.OpenedAt)<br /><span class="muted">@string.Join(" · ", new[] { invoice.MemberDisplayName, invoice.LocationName }.Where(s => !string.IsNullOrWhiteSpace(s)))</span></td>
+                            <td class="amount">@Amount(invoice.BalanceDue)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="total"><td>@T("Solde", "Balance")</td><td class="amount">@Amount(_account.Balance)</td></tr>
+                </tfoot>
+            </table>
+                <p class="actions"><button type="submit" class="button">@T("Payer les factures cochées", "Pay the checked invoices")</button></p>
+            </form>
+        }
+        @if (_account.HasAccount)
+        {
+            <p class="muted">@T($"Compte de dépenses : limite {Amount(_account.Limit)}, encore {Amount(_account.Available)} permis. Vos Cartes Camping paient avant le compte.", $"Spending account: limit {Amount(_account.Limit)}, {Amount(_account.Available)} still allowed. Your Camping Cards pay before the account.")</p>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>@T("Cartes Camping", "Camping Cards")</h2>
+        @if (_cards.Count == 0)
+        {
+            <p class="muted">@T("Aucune carte. Une Carte Camping prépayée paie au dépanneur, à la discothèque et ici, avant votre compte.", "No card. A prepaid Camping Card pays at the camp store, at the nightclub and here, before your account.")</p>
+        }
+        else
+        {
+            <ul class="cards">
+                @foreach (Card card in _cards)
+                {
+                    bool owned = Bookings.IsHolder(card, guest.MemberId);
+                    <li>
+                        <strong>@card.Barcode</strong> · @Amount(card.CurrentBalance)
+                        <span class="muted">@(owned ? (card.SharedWithGroup ? T("partagée avec la famille", "shared with the family") : T("à vous", "yours")) : T($"partagée par {card.MemberDisplayName}", $"shared by {card.MemberDisplayName}"))</span>
+                        @if (owned && card.Rechargeable && Offer(card) is { RechargeTiers.Count: > 0 } offer)
+                        {
+                            <form method="post" class="inline" @formname="@($"recharge-{card.Barcode}")" @onsubmit="() => RechargeAsync(card, offer)">
+                                <AntiforgeryToken />
+                                <select name="tier-@(card.Barcode)">
+                                    @foreach (CustomerCardTier tier in offer.RechargeTiers)
+                                    {
+                                        <option value="@tier.TierId">@tier.Label</option>
+                                    }
+                                </select>
+                                <button type="submit" class="button ghost">@T("Recharger", "Reload")</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @foreach (CustomerCardOffer offer in _offers.Where(o => o.PurchaseTiers.Count > 0))
+        {
+            <form method="post" class="inline" @formname="@($"buy-{offer.ProductId}")" @onsubmit="() => BuyAsync(offer)">
+                <AntiforgeryToken />
+                <label>@offer.DisplayName
+                    <select name="tier-new-@(offer.ProductId)">
+                        @foreach (CustomerCardTier tier in offer.PurchaseTiers)
+                        {
+                            <option value="@tier.TierId">@tier.Label</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" class="button">@T("Acheter la carte", "Buy the card")</button>
+            </form>
+        }
+        <p class="muted">@T("Partager une carte avec votre famille ou la faire rembourser se fait à l'accueil ; un remboursement paie d'abord votre compte.", "To share a card with your family or have it refunded, see the front desk; a refund pays your account first.")</p>
+    </section>
+}
+
+@code {
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private BillingAccount? _account;
+    private GuestStay? _stay;
+    private IReadOnlyList<Card> _cards = [];
+    private IReadOnlyList<CustomerCardOffer> _offers = [];
+    private string? _problem;
+
+    private GuestSession? Guest => GuestSession.From(HttpContext.User);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Guest is not { } guest) return;
+        (GuestAccount? account, string? refused) = await Bookings.GuestAccountAsync(guest, CancellationToken.None);
+        if (await Guests.EndAsync(HttpContext, Navigation, refused, "compte") || account is not { } read) return;
+        _account = read.Account;
+        _cards = read.Cards;
+        _offers = read.Offers;
+        _stay = await Bookings.CurrentStayAsync(guest, CancellationToken.None);
+    }
+
+    /// <summary>End of the stay: « until Saturday, November 8, 11:00. »</summary>
+    private string Until(StillDeep.Intelligence.Contracts.V1.Stay stay)
+    {
+        DateTime end = Bookings.Wall(stay.EndsAt?.ToDateTime() ?? DateTime.UtcNow);
+        return T($"jusqu'au {end.ToString("dddd d MMMM, H 'h'", SiteLanguage.French)}.", $"until {end.ToString("dddd, MMMM d, H:mm", SiteLanguage.English)}.");
+    }
+
+    /// <summary>Date of an invoice in the store's time: « Nov 3, 14:05 »; a dash without a date.</summary>
+    private string Opened(Timestamp? at)
+        => at is null ? "-" : Bookings.Wall(at.ToDateTime()).ToString(T("d MMM HH:mm", "MMM d, HH:mm"), SiteLanguage.Current);
+
+    private CustomerCardOffer? Offer(Card card) => _offers.FirstOrDefault(o => o.ProductId == card.TemplateProductId);
+
+    /// <summary>Number of the card on sale; 0 when it cannot be read, and the order refuses it.</summary>
+    private static long ProductOf(CustomerCardOffer offer) => ContractIds.TryLong(offer.ProductId, out long id) ? id : 0;
+
+    private async Task SettleAsync()
+    {
+        if (Guest is not { } guest) return;
+        IFormCollection form = await HttpContext.Request.ReadFormAsync();
+        Guid[] chosen = [.. form["facture"].Select(v => ContractIds.TryGuid(v, out Guid id) ? id : Guid.Empty).Where(id => id != Guid.Empty)];
+        await GoAsync(await Bookings.AccountAsync(guest, chosen, CancellationToken.None));
+    }
+
+    private async Task BuyAsync(CustomerCardOffer offer)
+    {
+        if (Guest is not { } guest) return;
+        IFormCollection form = await HttpContext.Request.ReadFormAsync();
+        long tier = ContractIds.TryLong(form[$"tier-new-{offer.ProductId}"].ToString(), out long t) ? t : 0;
+        await GoAsync(await Bookings.CardAsync(guest, ProductOf(offer), tier, null, CancellationToken.None));
+    }
+
+    private async Task RechargeAsync(Card card, CustomerCardOffer offer)
+    {
+        if (Guest is not { } guest) return;
+        IFormCollection form = await HttpContext.Request.ReadFormAsync();
+        long tier = ContractIds.TryLong(form[$"tier-{card.Barcode}"].ToString(), out long t) ? t : 0;
+        await GoAsync(await Bookings.CardAsync(guest, ProductOf(offer), tier, card.Barcode, CancellationToken.None));
+    }
+
+    private async Task GoAsync(OrderOutcome outcome)
+    {
+        if (outcome.Order is { } order)
+        {
+            Navigation.NavigateTo($"commande/{order.Token}");
+            return;
+        }
+        if (await Guests.EndAsync(HttpContext, Navigation, outcome.Error, "compte")) return;
+        _problem = outcome.Error;
+    }
+}

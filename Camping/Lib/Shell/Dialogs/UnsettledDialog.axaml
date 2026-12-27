@@ -1,0 +1,19 @@
+<dialogs:PosDialog xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:dialogs="using:StillDeep.Examples.Camping.Shell.Dialogs"
+                   x:Class="StillDeep.Examples.Camping.Shell.Dialogs.UnsettledDialog"
+                   Width="520">
+    <!-- The guest leaves with an account that is not at zero: what is owed, then pay it, leave anyway (manager), or go back. -->
+    <StackPanel Classes="dialog-body">
+        <TextBlock x:Name="Message" TextWrapping="Wrap" />
+        <ScrollViewer MaxHeight="320">
+            <StackPanel x:Name="Invoices" Spacing="4" />
+        </ScrollViewer>
+        <TextBlock x:Name="Total" Classes="title" FontSize="20" HorizontalAlignment="Right" />
+        <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" Margin="0,10,0,0">
+            <Button x:Name="BackButton" IsCancel="True" />
+            <Button x:Name="LeaveButton" Classes="danger" />
+            <Button x:Name="PayButton" Classes="primary" IsDefault="True" />
+        </WrapPanel>
+    </StackPanel>
+</dialogs:PosDialog>

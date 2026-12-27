@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    What the campground screens (posts, booking website) read the same way: the map drawing held in the locations'
+    attributes, the campground's items (delivery) and the labels. No price is computed here.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>StillDeep.Examples.Camping.Common</RootNamespace>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!--
+      DLL of the gps extension: positions and projection on the map (Contracts); only the server loads its entry
+      point.
+    -->
+    <PackageReference Include="StillDeep.Plugins.Gps" />
+    <!-- Public contract read by the shared code: rates, guiding, today's deliveries. -->
+    <PackageReference Include="StillDeep.Intelligence.Client" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Campground example, nightclub: admissions at the door, coat check and bar.
+    Provides only its startup (Program.cs) and its pos.json; the screens come from the Shell. Windows and Linux.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework Condition=" '$(DeskWindows)' == 'true' ">net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>StillDeep.Examples.Camping.Nightclub</RootNamespace>
+    <AssemblyName>StillDeep.Examples.Camping.Nightclub</AssemblyName>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <ApplicationIcon>..\..\assets\stilldeep.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\Shell\StillDeep.Examples.Camping.Shell.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="pos.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\demo\demo-identity.enc" Link="demo-identity.enc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

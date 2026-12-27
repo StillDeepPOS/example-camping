@@ -1,0 +1,25 @@
+@page "/introuvable"
+@inject IOptions<CampOptions> Options
+
+<PageTitle>@(Unreadable ? T("Page à rouvrir", "Open the page again") : T("Page introuvable", "Page not found")) — @Options.Value.Name</PageTitle>
+
+<section class="panel notice">
+    @if (Unreadable)
+    {
+        <h1>@T("Page à rouvrir", "Open the page again")</h1>
+        <p>@T("Votre demande n'a pas été prise : la page a changé depuis que vous l'avez ouverte. Rouvrez-la, puis recommencez.", "Your request was not taken: the page has changed since you opened it. Open it again, then start over.")</p>
+    }
+    else
+    {
+        <h1>@T("Page introuvable", "Page not found")</h1>
+        <p>@T("Cette adresse ne mène nulle part sur le site du camping.", "This address leads nowhere on the campground website.")</p>
+    }
+    <p><a class="button" href="./">@T("Retour au plan du camping", "Back to the campground map")</a></p>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
+
+    /// <summary>A form the page no longer has, or left open too long (400): nothing was done, and the address is right.</summary>
+    private bool Unreadable => Code == "400";
+}

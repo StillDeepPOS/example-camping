@@ -1,0 +1,38 @@
+<shell:PosView xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:shell="using:StillDeep.Examples.Camping.Shell"
+               xmlns:ui="using:StillDeep.Examples.Camping.Shell.Ui"
+               x:Class="StillDeep.Examples.Camping.Shell.Views.StaysView">
+    <!-- Today at the front desk: who arrives, who leaves (late first), who stays; each stay with its gestures. -->
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBox x:Name="Filter" MaxWidth="420" HorizontalAlignment="Left" MinWidth="260" TextChanged="OnFilter" />
+            <Button x:Name="RefreshButton" Grid.Column="1" Classes="action" Click="OnRefresh" />
+        </Grid>
+        <ScrollViewer Grid.Row="1" x:Name="PhoneScroll">
+            <Grid x:Name="Columns" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+                <StackPanel x:Name="Arrivals" Spacing="10" />
+                <StackPanel x:Name="Departures" Spacing="10" />
+                <StackPanel x:Name="Staying" Spacing="10" />
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+    <shell:PosView.Styles>
+        <!-- Placement in styles, not on the controls: a value written on a control wins over the « phone » styles. -->
+        <Style Selector="StackPanel#Departures">
+            <Setter Property="Grid.Column" Value="1" />
+        </Style>
+        <Style Selector="StackPanel#Staying">
+            <Setter Property="Grid.Column" Value="2" />
+        </Style>
+        <Style Selector=":is(shell|PosView).phone Grid#Columns > StackPanel"><Setter Property="Grid.ColumnSpan" Value="3" /></Style>
+        <Style Selector=":is(shell|PosView).phone StackPanel#Departures">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.Row" Value="1" />
+        </Style>
+        <Style Selector=":is(shell|PosView).phone StackPanel#Staying">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.Row" Value="2" />
+        </Style>
+    </shell:PosView.Styles>
+</shell:PosView>

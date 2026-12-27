@@ -1,0 +1,17 @@
+@page "/erreur"
+@inject IOptions<CampOptions> Options
+@*
+  Page of an unexpected error (outside Development, Program.cs): in the page's language, nothing of the error is
+  shown.
+*@
+
+<PageTitle>@T("Erreur", "Error") — @Options.Value.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+<section class="panel notice">
+    <h1>@T("Un problème est survenu", "Something went wrong")</h1>
+    <p>@T("La page n'a pas pu s'afficher. Réessayez dans un instant.", "The page could not be shown. Try again in a moment.")</p>
+    <p><a class="button" href="./">@T("Retour au plan du camping", "Back to the campground map")</a></p>
+</section>

@@ -1,0 +1,55 @@
+@page "/connexion"
+@inject Guests Guests
+@inject NavigationManager Navigation
+@inject IOptions<CampOptions> Options
+
+<PageTitle>@T("Connexion", "Sign in") — @Options.Value.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+<section class="panel narrow">
+    <h1>@T("Connexion", "Sign in")</h1>
+    <p class="muted">@T("Démonstration : campeur1@example.com à campeur30@example.com, mot de passe stilldeep123.", "Demo: campeur1@example.com to campeur30@example.com, password stilldeep123.")</p>
+    @if (_problem is not null)
+    {
+        <p class="alert" role="alert">@Messages.Explain(_problem)</p>
+    }
+    else if (Ended is not null)
+    {
+        <p class="alert" role="alert">@Messages.Explain("session_expired")</p>
+    }
+    <form method="post" @formname="sign-in" @onsubmit="SignInAsync">
+        <AntiforgeryToken />
+        <input type="hidden" name="retour" value="@Back" />
+        <label>@T("Courriel", "Email") <input type="email" name="email" autocomplete="username" maxlength="@Guests.MaxEmailLength" required /></label>
+        <label>@T("Mot de passe", "Password") <input type="password" name="password" autocomplete="current-password" maxlength="@Guests.MaxPasswordLength" required /></label>
+        <p class="actions"><button type="submit" class="button">@T("Se connecter", "Sign in")</button></p>
+    </form>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "retour")] public string? Return { get; set; }
+    /// <summary>The camper comes here because the server no longer knows their session (<see cref="Guests.EndAsync"/>).</summary>
+    [SupplyParameterFromQuery(Name = "fin")] public string? Ended { get; set; }
+    [CascadingParameter] public HttpContext HttpContext { get; set; } = null!;
+
+    private string? _problem;
+
+    /// <summary>Page to come back to: a relative address of this website only, never another site.</summary>
+    private string Back => SafeReturn(Return) ?? "compte";
+
+    private async Task SignInAsync()
+    {
+        IFormCollection form = await HttpContext.Request.ReadFormAsync();
+        _problem = await Guests.SignInAsync(HttpContext, form["email"].ToString(), form["password"].ToString(), CancellationToken.None);
+        if (_problem is null) Navigation.NavigateTo(SafeReturn(form["retour"].ToString()) ?? "compte");
+    }
+
+    internal static string? SafeReturn(string? value)
+        => value is { Length: > 0 and <= 200 } back && !back.StartsWith('/') && !back.Contains("//", StringComparison.Ordinal)
+            && !back.Contains(':', StringComparison.Ordinal) && !back.Contains('\\', StringComparison.Ordinal)
+            && back.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '/' or '?' or '=' or '&')
+            ? back
+            : null;
+}

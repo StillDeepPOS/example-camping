@@ -1,0 +1,61 @@
+<shell:PosView xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:shell="using:StillDeep.Examples.Camping.Shell"
+               xmlns:ui="using:StillDeep.Examples.Camping.Shell.Ui"
+               x:Class="StillDeep.Examples.Camping.Shell.Views.DoorView">
+    <!-- Door of the nightclub, for a dark hall and a queue: who comes in, large admission buttons, then payment or the account. -->
+    <shell:PosView.Styles>
+        <!-- Placement in styles, not on the controls: a value written on a control wins over the « phone » styles. -->
+        <Style Selector="Border#SaleCard">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Width" Value="380" />
+        </Style>
+        <Style Selector=":is(shell|PosView).phone Border#SaleCard">
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="2" />
+            <Setter Property="Width" Value="NaN" />
+        </Style>
+        <Style Selector=":is(shell|PosView).phone StackPanel#Left"><Setter Property="Grid.ColumnSpan" Value="2" /></Style>
+        <Style Selector="Button.ticket">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="22,18" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="MinHeight" Value="120" />
+        </Style>
+    </shell:PosView.Styles>
+    <ScrollViewer>
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+            <StackPanel x:Name="Left" Spacing="14">
+                <Border Classes="card" Padding="20">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel>
+                            <TextBlock x:Name="GuestName" Classes="title" FontSize="24" TextWrapping="Wrap" />
+                            <TextBlock x:Name="GuestStay" Classes="muted" FontSize="15" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button x:Name="PickButton" Grid.Column="1" Classes="action big" VerticalAlignment="Center" Click="OnPick" />
+                    </Grid>
+                </Border>
+                <ui:FillWrapPanel x:Name="Tickets" MinItemWidth="240" ItemSpacing="14" LineSpacing="14" />
+            </StackPanel>
+            <Border x:Name="SaleCard" Classes="card" Padding="20" VerticalAlignment="Top">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="SaleTitle" Classes="title" FontSize="20" />
+                    <TextBlock x:Name="Empty" Classes="muted" TextWrapping="Wrap" />
+                    <StackPanel x:Name="Lines" Spacing="8" />
+                    <Grid ColumnDefinitions="*,Auto" x:Name="TaxRow">
+                        <TextBlock x:Name="TaxLabel" Classes="muted" />
+                        <TextBlock x:Name="Tax" Grid.Column="1" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" x:Name="TotalRow">
+                        <TextBlock x:Name="TotalLabel" Classes="strong" VerticalAlignment="Center" />
+                        <TextBlock x:Name="Total" Grid.Column="1" Classes="title" FontSize="28" />
+                    </Grid>
+                    <Button x:Name="PayButton" Classes="primary big block" Click="OnPay" />
+                    <Button x:Name="ChargeButton" Classes="action big block" Click="OnCharge" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</shell:PosView>
