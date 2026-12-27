@@ -54,7 +54,7 @@ internal sealed class StayGestures(PosContext context, StaysCore core, Func<Func
     private async Task CheckInAsync(Stay stay)
     {
         Stay arrived = await core.CheckInAsync(stay.StayId);
-        context.Shell?.NotifySuccess(L($"{arrived.MemberDisplayName} est arrivé sur {StayText.Where(arrived)}.", $"{arrived.MemberDisplayName} checked in on {StayText.Where(arrived)}."));
+        context.Shell?.NotifySuccess(L($"Arrivée de {arrived.MemberDisplayName} sur {StayText.Where(arrived)}.", $"{arrived.MemberDisplayName} checked in on {StayText.Where(arrived)}."));
         await changed();
     }
 
@@ -77,7 +77,7 @@ internal sealed class StayGestures(PosContext context, StaysCore core, Func<Func
         }
         if (left.Stay is { } gone)
         {
-            context.Shell?.NotifySuccess(L($"{gone.MemberDisplayName} est parti : {StayText.Where(gone)} est libre.", $"{gone.MemberDisplayName} checked out: {StayText.Where(gone)} is free."));
+            context.Shell?.NotifySuccess(L($"Départ de {gone.MemberDisplayName} : {StayText.Where(gone)} est libre.", $"{gone.MemberDisplayName} checked out: {StayText.Where(gone)} is free."));
         }
         await changed();
     }

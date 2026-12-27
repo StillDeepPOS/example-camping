@@ -29,7 +29,6 @@ public partial class CourtsView : RefreshingView
     private IReadOnlyList<StayStateSlot> _slots = [];
     private DateTime _today;
     private DateTime _day;
-    private bool _settingDay;
 
     /// <summary>Place and hour touched, and the length asked.</summary>
     private (StayLocation Place, StayStateSlot Slot)? _chosen;
@@ -46,7 +45,8 @@ public partial class CourtsView : RefreshingView
         BookButton.Content = L("Mettre au panier", "Add to cart");
         Day.SelectedDateChanged += async (_, _) =>
         {
-            if (!_settingDay && Day.SelectedDate is { } day) await ShowDayAsync(day.Date);
+            // The calendar also tells of the day the screen writes, after it has: only another day is a choice.
+            if (Day.SelectedDate is { } day && day.Date != _day) await ShowDayAsync(day.Date);
         };
         for (int hours = 1; hours <= LongestRental; hours++)
         {
@@ -87,9 +87,7 @@ public partial class CourtsView : RefreshingView
     private void Render()
     {
         if (_plan is not { } plan) return;
-        _settingDay = true;
         Day.SelectedDate = _day;
-        _settingDay = false;
         DayText.Text = Lang.LongDay(_day);
         Hours.Children.Clear();
         Hours.ColumnDefinitions = new ColumnDefinitions("230," + string.Join(',', Enumerable.Repeat("*", _slots.Count)));

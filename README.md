@@ -38,12 +38,26 @@ The screens never compute a price, a tax or a total: they ask the engine and sho
 
 ## Build and run
 
+### From a fresh Ubuntu 26.04
+
+```bash
+sudo apt install -y git
+sudo add-apt-repository -y ppa:dotnet/backports
+sudo apt update && sudo apt install -y dotnet-sdk-11.0
+git clone https://github.com/StillDeepPOS/example-camping.git
+cd example-camping
+./run.sh
+```
+
+Nothing else: OpenSSL 3.5 and the libraries of the screens come with Ubuntu 26.04. An older Ubuntu has an OpenSSL that is
+too old. Without a printer, a sale is recorded and nothing prints.
+
 ### One click
 
 - **Windows:** double-click `run.cmd` and choose a program (the front desk starts by itself after ten seconds), or name it:
   `run.cmd front-desk`, `store`, `nightclub`, `staff`, `website`, or `all`. The first build downloads its packages and takes
   a few minutes; the code analysis warnings it lists are harmless. The window can take a few seconds to show after the build.
-- **Linux and macOS:** `./run.sh`, same names (`./run.sh website`); the front desk without a name.
+- **Linux and macOS:** `./run.sh`, same names (`./run.sh website`, `./run.sh all`); the front desk without a name.
 - **Visual Studio or Rider:** open `StillDeep.Examples.Camping.slnx` and run one of the projects of `Camping/`.
 
 The website answers on <http://localhost:5280>.
@@ -63,7 +77,7 @@ Everyone's password is `stilldeep123`; `gerant-camp` is the manager. The website
 card number is accepted and nothing is charged.
 
 On first start, a post wakes the hosted demo server (a sleeping server can take up to a minute to answer), signs in with
-the shared demo identity and receives its demo data and the extensions it needs (`cash_rounding`, `gps`) from the server;
+the shared demo identity and receives its demo data and the extensions it needs (`cash_rounding`) from the server (`gps` runs on the server only);
 the start window shows each step and how far each download is. `--lang en` shows the screens in English.
 
 ### Command line
