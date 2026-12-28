@@ -35,7 +35,6 @@ public partial class MapView : RefreshingView
 
     /// <summary>The period follows the day of the campground until the employee chooses one.</summary>
     private bool _tonight = true;
-    private bool _settingDates;
     private StayLocation? _zone;
     private StayLocation? _site;
     private int _people = 2;
@@ -104,15 +103,15 @@ public partial class MapView : RefreshingView
     /// <summary>The calendars follow the period without starting a new reading.</summary>
     private void ShowDates()
     {
-        _settingDates = true;
         Arrival.SelectedDate = _arrival;
         Departure.SelectedDate = _departure;
-        _settingDates = false;
     }
 
     private async Task PeriodChangedAsync(bool arrivalMoved)
     {
-        if (_settingDates || Arrival.SelectedDate is not { } arrival || Departure.SelectedDate is not { } departure) return;
+        if (Arrival.SelectedDate is not { } arrival || Departure.SelectedDate is not { } departure) return;
+        // The calendars also tell of the period the screen writes, after it has: only other dates are a choice.
+        if (arrival.Date == _arrival && departure.Date == _departure) return;
         _tonight = false;
         // One night at least: the other date follows the one that moved.
         if (departure.Date > arrival.Date) SetPeriod(arrival.Date, departure.Date);

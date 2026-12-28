@@ -41,13 +41,27 @@ Les écrans ne calculent jamais un prix, une taxe ni un total : ils demandent au
 
 ## Compiler et lancer
 
+### À partir d'un Ubuntu 26.04 neuf
+
+```bash
+sudo apt install -y git
+sudo add-apt-repository -y ppa:dotnet/backports
+sudo apt update && sudo apt install -y dotnet-sdk-11.0
+git clone https://github.com/StillDeepPOS/example-camping.git
+cd example-camping
+./run.sh
+```
+
+Rien d'autre : OpenSSL 3.5 et les bibliothèques des écrans viennent avec Ubuntu 26.04. Un Ubuntu plus ancien a un OpenSSL
+trop vieux. Sans imprimante, la vente est enregistrée et rien ne s'imprime.
+
 ### En un clic
 
 - **Windows :** double-cliquer sur `run.cmd` et choisir un programme (l'accueil part seul après dix secondes), ou le
   nommer : `run.cmd front-desk`, `store`, `nightclub`, `staff`, `website` ou `all`. La première compilation télécharge ses
   paquets et prend quelques minutes ; les avertissements d'analyse du code qu'elle affiche sont sans conséquence. La fenêtre
   peut mettre quelques secondes à apparaître après la compilation.
-- **Linux et macOS :** `./run.sh`, mêmes noms (`./run.sh website`) ; l'accueil sans nom.
+- **Linux et macOS :** `./run.sh`, mêmes noms (`./run.sh website`, `./run.sh all`) ; l'accueil sans nom.
 - **Visual Studio ou Rider :** ouvrir `StillDeep.Examples.Camping.slnx` et lancer un des projets de `Camping/`.
 
 Le site répond sur <http://localhost:5280>.
@@ -68,7 +82,7 @@ de carte d'essai valide est accepté et rien n'est débité.
 
 Au premier démarrage, un poste réveille le serveur de démonstration hébergé (endormi, il peut mettre jusqu'à une minute à
 répondre), se connecte avec l'identité de démonstration commune et reçoit du serveur ses données de démonstration et les
-extensions dont il a besoin (`cash_rounding`, `gps`) ; la fenêtre de démarrage montre chaque étape et l'avancement de
+extensions dont il a besoin (`cash_rounding` ; `gps` ne tourne que sur le serveur) ; la fenêtre de démarrage montre chaque étape et l'avancement de
 chaque téléchargement. `--lang en` affiche les écrans en anglais.
 
 ### En ligne de commande
